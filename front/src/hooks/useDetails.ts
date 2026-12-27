@@ -14,6 +14,7 @@ export function useDetails(id: number | null, mediaType: 'movie' | 'tv' = 'movie
 
     let cancelled = false;
     setLoading(true);
+    setError(null);
 
     const isKp = source === 'kp';
     const path = isKp ? `/api/kp/${id}` : (mediaType === 'movie' ? `/api/movies/${id}` : `/api/tv/${id}`);

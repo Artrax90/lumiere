@@ -59,7 +59,7 @@ fun DetailsScreen(
     val watchFocusRequester = remember { FocusRequester() }
     val episodesTabFocusRequester = remember { FocusRequester() }
     val torrentsTabFocusRequester = remember { FocusRequester() }
-    val bottomSectionFocusRequester = if (isTv) episodesTabFocusRequester else torrentsTabFocusRequester
+    val bottomSectionFocusRequester = if (isTv && state.seriesTab == "episodes") episodesTabFocusRequester else torrentsTabFocusRequester
     var showAllCastDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()

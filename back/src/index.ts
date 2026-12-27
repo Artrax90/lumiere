@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import staticFiles from '@fastify/static';
 import crypto from 'crypto';
 import { readFileSync, existsSync } from 'fs';
+import { execSync, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { config } from './config.js';
@@ -93,8 +94,7 @@ async function runMigrations() {
   }
 }
 
-// Run migrations on boot with retries for container startup
-runMigrations().catch((e) => console.error('[DB] Migration error:', e.message));
+// Migrations are awaited once before listen() below (line ~267)
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 30 * 1024 * 1024 });
 
@@ -302,8 +302,13 @@ if (existsSync(publicDir)) {
 
   // Serve /tv/* files with strict no-cache headers (must be registered BEFORE staticFiles)
   app.get('/tv/*', async (request, reply) => {
+    const { resolve, sep } = await import('path');
     const filePath = request.url.split('?')[0]; // Remove query params
-    const fullPath = join(publicDir, filePath);
+    const tvRoot = resolve(publicDir, 'tv');
+    const fullPath = resolve(publicDir, filePath.replace(/^\/+/, ''));
+    if (!fullPath.startsWith(tvRoot + sep) && fullPath !== tvRoot) {
+      return reply.code(403).send({ error: 'Forbidden' });
+    }
     reply.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
     reply.header('Pragma', 'no-cache');
     reply.header('Expires', '0');
@@ -389,7 +394,6 @@ try {
       if (botProc && botProc.pid) {
         try {
           if (process.platform === 'win32') {
-            const { execSync } = require('child_process');
             execSync(`taskkill /pid ${botProc.pid} /T /F`, { stdio: 'ignore' });
           } else {
             botProc.kill('SIGTERM');
@@ -405,7 +409,6 @@ try {
     const startBotSupervisor = async () => {
       try {
         killBot();
-        const { spawn } = await import('child_process');
         botProc = spawn(pyExe, ['-u', botPy], {
           stdio: 'inherit',
           env: {

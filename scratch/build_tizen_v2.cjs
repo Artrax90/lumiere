@@ -2,6 +2,7 @@ const { execSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+const os = require('os');
 const rootDir = path.resolve(__dirname, '..');
 const tizenV2Dir = path.join(rootDir, 'front/tizen_v2');
 const tizenCli = 'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat';
@@ -17,23 +18,59 @@ if (!fs.existsSync(tizenV2Dir)) {
   process.exit(1);
 }
 
-// 1. Build Package
-console.log(`Running: ${tizenCli} package -t wgt -s ${profileName} -- "${tizenV2Dir}"`);
-const pkgRes = spawnSync(tizenCli, ['package', '-t', 'wgt', '-s', profileName, '--', tizenV2Dir], {
-  cwd: rootDir,
-  stdio: 'inherit',
-  shell: true,
-});
-
-if (pkgRes.status !== 0) {
-  console.error('[✖] Tizen packaging failed with status:', pkgRes.status);
-  process.exit(pkgRes.status || 1);
+// 1. Copy source files to a clean staging directory (prevents recursive *.wgt nesting)
+const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumiere-tizen-v2-'));
+function copyClean(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const name = entry.name;
+    if (
+      name.endsWith('.wgt') ||
+      name.endsWith('.wgt.bak') ||
+      name === '.manifest.tmp' ||
+      name === '.DS_Store' ||
+      name === 'Thumbs.db'
+    ) {
+      continue;
+    }
+    const srcPath = path.join(src, name);
+    const dstPath = path.join(dst, name);
+    if (entry.isDirectory()) {
+      copyClean(srcPath, dstPath);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(srcPath, dstPath);
+    }
+  }
 }
 
+let pkgRes;
+const stagedWgt = path.join(stageDir, 'Lumiere_v2.wgt');
 const builtWgt = path.join(tizenV2Dir, 'Lumiere_v2.wgt');
-if (!fs.existsSync(builtWgt)) {
-  console.error('[✖] Built WGT not found at:', builtWgt);
-  process.exit(1);
+
+try {
+  copyClean(tizenV2Dir, stageDir);
+  console.log(`Running: ${tizenCli} package -t wgt -s ${profileName} -- "${stageDir}"`);
+  pkgRes = spawnSync(tizenCli, ['package', '-t', 'wgt', '-s', profileName, '--', stageDir], {
+    cwd: rootDir,
+    stdio: 'inherit',
+    shell: true,
+  });
+
+  if (pkgRes.status !== 0) {
+    console.error('[✖] Tizen packaging failed with status:', pkgRes.status);
+    process.exit(pkgRes.status || 1);
+  }
+
+  if (!fs.existsSync(stagedWgt)) {
+    console.error('[✖] Built WGT not found at:', stagedWgt);
+    process.exit(1);
+  }
+
+  fs.copyFileSync(stagedWgt, builtWgt);
+} finally {
+  try {
+    fs.rmSync(stageDir, { recursive: true, force: true });
+  } catch {}
 }
 
 const wgtSizeMb = (fs.statSync(builtWgt).size / (1024 * 1024)).toFixed(2);

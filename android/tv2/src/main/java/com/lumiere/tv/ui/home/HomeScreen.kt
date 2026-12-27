@@ -227,7 +227,22 @@ fun HomeScreen(
                 .padding(top = 16.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp)
         ) {
+            val firstVisibleShelfId = enabledShelves.firstOrNull { s ->
+                when (s.id) {
+                    "continueWatching" -> state.continueWatching.isNotEmpty() && currentTab == TvNavDestination.HOME
+                    "recommendations" -> state.recommendations.isNotEmpty() && currentTab == TvNavDestination.HOME
+                    "trendingMovies" -> state.trendingMovies.isNotEmpty()
+                    "netflixMovies" -> state.netflixMovies.isNotEmpty()
+                    "popularMovies" -> state.popularMovies.isNotEmpty()
+                    "netflixTv" -> state.netflixSeries.isNotEmpty()
+                    "trendingTv" -> state.trendingSeries.isNotEmpty()
+                    "popularTv" -> state.popularSeries.isNotEmpty()
+                    else -> false
+                }
+            }?.id
+
             enabledShelves.forEach { shelf ->
+                val rowUpFocusRequester = if (shelf.id == firstVisibleShelfId) homeFocusRequester else null
                 when (shelf.id) {
                     "continueWatching" -> {
                         if (state.continueWatching.isNotEmpty() && currentTab == TvNavDestination.HOME) {
@@ -241,7 +256,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = continueWatchingState,
                                 firstItemFocusRequester = continueWatchingFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -259,7 +274,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = recommendationsState,
                                 firstItemFocusRequester = recommendationsFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -277,7 +292,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = trendingMoviesState,
                                 firstItemFocusRequester = trendingMoviesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -312,7 +327,7 @@ fun HomeScreen(
                                 },
                                 rowState = netflixMoviesState,
                                 firstItemFocusRequester = netflixMoviesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -329,7 +344,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = popularMoviesState,
                                 firstItemFocusRequester = popularMoviesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -364,7 +379,7 @@ fun HomeScreen(
                                 },
                                 rowState = netflixSeriesState,
                                 firstItemFocusRequester = netflixSeriesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -381,7 +396,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = trendingSeriesState,
                                 firstItemFocusRequester = trendingSeriesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }
@@ -398,7 +413,7 @@ fun HomeScreen(
                                 restoreFocusRequester = restoreCardFocusRequester,
                                 rowState = popularSeriesState,
                                 firstItemFocusRequester = popularSeriesFocusRequester,
-                                upFocusRequester = homeFocusRequester
+                                upFocusRequester = rowUpFocusRequester
                             )
                         }
                     }

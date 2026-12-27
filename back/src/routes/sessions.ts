@@ -77,15 +77,15 @@ async function ensureSessionTables() {
       )
     `);
 
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_sessions_user_id ON playback_sessions(user_id)`).catch(() => {});
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_sessions_last_heartbeat ON playback_sessions(last_heartbeat)`).catch(() => {});
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_history_user_id ON playback_history(user_id)`).catch(() => {});
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_history_ended_at ON playback_history(ended_at)`).catch(() => {});
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_sessions_user_id ON playback_sessions(user_id)`).catch(() => { });
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_sessions_last_heartbeat ON playback_sessions(last_heartbeat)`).catch(() => { });
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_history_user_id ON playback_history(user_id)`).catch(() => { });
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_playback_history_ended_at ON playback_history(ended_at)`).catch(() => { });
 
-    await pool.query(`ALTER TABLE IF EXISTS playback_sessions ALTER COLUMN user_id DROP NOT NULL`).catch(() => {});
-    await pool.query(`ALTER TABLE IF EXISTS playback_history ALTER COLUMN user_id DROP NOT NULL`).catch(() => {});
-    await pool.query(`ALTER TABLE IF EXISTS playback_sessions DROP CONSTRAINT IF EXISTS playback_sessions_user_id_fkey`).catch(() => {});
-    await pool.query(`ALTER TABLE IF EXISTS playback_history DROP CONSTRAINT IF EXISTS playback_history_user_id_fkey`).catch(() => {});
+    await pool.query(`ALTER TABLE IF EXISTS playback_sessions ALTER COLUMN user_id DROP NOT NULL`).catch(() => { });
+    await pool.query(`ALTER TABLE IF EXISTS playback_history ALTER COLUMN user_id DROP NOT NULL`).catch(() => { });
+    await pool.query(`ALTER TABLE IF EXISTS playback_sessions DROP CONSTRAINT IF EXISTS playback_sessions_user_id_fkey`).catch(() => { });
+    await pool.query(`ALTER TABLE IF EXISTS playback_history DROP CONSTRAINT IF EXISTS playback_history_user_id_fkey`).catch(() => { });
 
     sessionTablesReady = true;
     console.log('[Sessions] Playback session tables ready');
@@ -96,7 +96,7 @@ async function ensureSessionTables() {
 
 export function sessionRoutes(app: FastifyInstance) {
   // Ensure tables exist on startup
-  ensureSessionTables().catch(() => {});
+  ensureSessionTables().catch(() => { });
 
   // 1. Send heartbeat / update active playback session
   app.post(
@@ -184,7 +184,7 @@ export function sessionRoutes(app: FastifyInstance) {
         // Sync to playback_history if (currentTime > 5 or duration > 0 or mediaType === 'iptv')
         if (currentTime > 5 || duration > 0 || mediaType === 'iptv') {
           const isCompleted = duration > 0 && ((duration > 60 && currentTime >= duration - 60) || currentTime / duration >= 0.85);
-          
+
           // Check for existing playback_history row for this item within the last 4 hours
           let existingRes;
           if (userId) {
@@ -291,7 +291,7 @@ export function sessionRoutes(app: FastifyInstance) {
               s.media_type, s.media_id, s.media_title, s.media_poster,
               s.season, s.episode, s.current_time, s.duration, isCompleted
             ]
-          ).catch(() => {});
+          ).catch(() => { });
         }
         console.log(`[Sessions] Stop session: id=${sessionId}`);
         await pool.query('DELETE FROM playback_sessions WHERE id = $1', [sessionId]);
@@ -554,12 +554,12 @@ export function sessionRoutes(app: FastifyInstance) {
   // 7. Clear all playback history (Admin can clear all, regular user clears own)
   app.delete(
     '/api/sessions/history',
-    { preHandler: [optionalAuth] },
+    { preHandler: [requireAuth] },
     async (req: AuthenticatedRequest, reply) => {
-      const user = req.user;
+      const user = req.user!;
       try {
         await ensureSessionTables();
-        if (!user || user.role === 'admin') {
+        if (user.role === 'admin') {
           await pool.query('DELETE FROM playback_history');
         } else {
           await pool.query('DELETE FROM playback_history WHERE user_id = $1', [user.userId]);

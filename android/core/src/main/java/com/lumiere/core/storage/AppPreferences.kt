@@ -137,6 +137,8 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun clearServerUrl() {
+        cachedServerUrl = ""
+        cachedAccessToken = null
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_SERVER_URL)
             prefs.remove(KEY_ACCESS_TOKEN)
@@ -156,6 +158,7 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun clearTokens() {
+        cachedAccessToken = null
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_ACCESS_TOKEN)
             prefs.remove(KEY_REFRESH_TOKEN)

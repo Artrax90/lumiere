@@ -469,16 +469,23 @@ class MainActivity : ComponentActivity() {
                                 navArgument("poster") { type = NavType.StringType; defaultValue = "" }
                             )
                         ) { backStackEntry ->
-                            val url = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("url").orEmpty(), java.nio.charset.StandardCharsets.UTF_8.toString())
-                            val title = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("title").orEmpty(), java.nio.charset.StandardCharsets.UTF_8.toString())
-                            val subtitle = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("subtitle").orEmpty(), java.nio.charset.StandardCharsets.UTF_8.toString())
+                            val safeDecode: (String?) -> String = { raw ->
+                                try {
+                                    java.net.URLDecoder.decode(raw.orEmpty(), java.nio.charset.StandardCharsets.UTF_8.toString())
+                                } catch (_: Exception) {
+                                    raw.orEmpty()
+                                }
+                            }
+                            val url = safeDecode(backStackEntry.arguments?.getString("url"))
+                            val title = safeDecode(backStackEntry.arguments?.getString("title"))
+                            val subtitle = safeDecode(backStackEntry.arguments?.getString("subtitle"))
                             val isHls = backStackEntry.arguments?.getBoolean("hls") ?: false
                             val mediaId = backStackEntry.arguments?.getLong("mediaId") ?: 0L
                             val mediaType = backStackEntry.arguments?.getString("mediaType") ?: "movie"
                             val season = backStackEntry.arguments?.getInt("season") ?: 0
                             val episode = backStackEntry.arguments?.getInt("episode") ?: 0
                             val startPosition = backStackEntry.arguments?.getLong("startPosition") ?: 0L
-                            val poster = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("poster").orEmpty(), java.nio.charset.StandardCharsets.UTF_8.toString())
+                            val poster = safeDecode(backStackEntry.arguments?.getString("poster"))
 
                             com.lumiere.tv.ui.player.PlayerScreen(
                                 streamUrl = url,

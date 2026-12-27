@@ -51,7 +51,13 @@ export default function TopNav({ active, onNavigate }: TopNavProps) {
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [activeSession, setActiveSession] = useState<{ id: string; title: string; deviceName: string; isPaused: boolean } | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const fetchUnread = () => {
@@ -65,42 +71,12 @@ export default function TopNav({ active, onNavigate }: TopNavProps) {
         .catch(() => {});
     };
 
-    const fetchActiveSessions = () => {
-      serverFetch('/api/sessions/active')
-        .then((r) => r.json())
-        .then((data) => {
-          const sessions = data?.sessions || [];
-          const tvSession = sessions.find((s: any) => s.deviceType === 'tv' || (s.deviceName && s.deviceName.toLowerCase().includes('tv')));
-          if (tvSession) {
-            setActiveSession({
-              id: tvSession.id,
-              title: tvSession.mediaTitle || 'Медиа',
-              deviceName: tvSession.deviceName || 'Smart TV',
-              isPaused: !!tvSession.isPaused,
-            });
-          } else if (sessions.length > 0) {
-            setActiveSession({
-              id: sessions[0].id,
-              title: sessions[0].mediaTitle || 'Медиа',
-              deviceName: sessions[0].deviceName || 'Устройство',
-              isPaused: !!sessions[0].isPaused,
-            });
-          } else {
-            setActiveSession(null);
-          }
-        })
-        .catch(() => {});
-    };
-
     fetchUnread();
-    fetchActiveSessions();
     const intervalNotifs = setInterval(fetchUnread, 30000);
-    const intervalSessions = setInterval(fetchActiveSessions, 5000);
     return () => {
       clearInterval(intervalNotifs);
-      clearInterval(intervalSessions);
     };
-  }, [active]);
+  }, []);
 
   const handleNavClick = (e: React.MouseEvent, section: NavSection) => {
     if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {

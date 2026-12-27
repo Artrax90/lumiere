@@ -33,6 +33,8 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     try {
+      localStorage.removeItem('lumiere_access');
+      localStorage.removeItem('lumiere_refresh');
       localStorage.removeItem('token');
       localStorage.removeItem('user');
     } catch {}

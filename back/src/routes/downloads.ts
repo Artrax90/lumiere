@@ -729,7 +729,11 @@ export function downloadRoutes(app: FastifyInstance) {
         userId = u.rows[0]?.id || 1;
       }
 
-      const id = body.id || `dl_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const rawId = typeof body.id === 'string' ? body.id.trim() : '';
+      if (rawId && !/^[a-zA-Z0-9_-]{1,80}$/.test(rawId)) {
+        return reply.code(400).send({ error: 'Invalid download id' });
+      }
+      const id = rawId || `dl_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const mediaType = body.mediaType || 'movie';
       const mediaId = body.mediaId || 0;
       const season = body.season || 0;

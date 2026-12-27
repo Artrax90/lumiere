@@ -131,14 +131,14 @@ fun PlayerScreen(
     LaunchedEffect(streamUrl) {
         viewModel.playStream(streamUrl, isHls, startPositionMs, mediaId, mediaType, season, episode)
         viewModel.startPeriodicProgressSaving(mediaId, mediaType, title, poster, season, episode)
-        focusRequester.requestFocus()
+        try { focusRequester.requestFocus() } catch (_: Exception) {}
     }
 
     val handleBack: () -> Unit = {
         try {
             player.pause()
         } catch (_: Throwable) {}
-        viewModel.saveWatchProgress(mediaId, mediaType, title, poster, season, episode)
+        viewModel.saveWatchProgress(mediaId, mediaType, title, poster)
         onBackClick()
     }
 
@@ -156,7 +156,7 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(uiState.isControlsVisible) {
-        focusRequester.requestFocus()
+        try { focusRequester.requestFocus() } catch (_: Exception) {}
     }
 
     Box(

@@ -49,13 +49,15 @@ export function imageRoutes(
         return reply.code(400).send({ error: 'Invalid protocol' });
       }
       host = parsed.hostname.toLowerCase();
-      const isAllowed =
-        host.endsWith('tmdb.org') ||
-        host.endsWith('themoviedb.org') ||
-        host.endsWith('yandex.net') ||
-        host.endsWith('kinopoisk.ru') ||
-        host.endsWith('kinopoiskapiunofficial.tech') ||
-        host.endsWith('kpcdn.net');
+      const allowedDomains = [
+        'tmdb.org',
+        'themoviedb.org',
+        'yandex.net',
+        'kinopoisk.ru',
+        'kinopoiskapiunofficial.tech',
+        'kpcdn.net',
+      ];
+      const isAllowed = allowedDomains.some((d) => host === d || host.endsWith('.' + d));
       if (!isAllowed) {
         return reply.code(403).send({ error: 'Host not allowed' });
       }
@@ -91,7 +93,11 @@ export function imageRoutes(
         return reply.code(res.status).send({ error: `Upstream returned ${res.status}` });
       }
 
-      const contentType = res.headers.get('content-type') || 'image/jpeg';
+      const contentType = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+      if (!allowedTypes.includes(contentType)) {
+        return reply.code(415).send({ error: 'Unsupported media type' });
+      }
       const buffer = await res.buffer();
 
       if (imageCache.size >= MAX_CACHE_ENTRIES) {

@@ -3,9 +3,18 @@ import path from 'path';
 import type { FastifyInstance } from 'fastify';
 import type { TmdbProvider } from '../services/metadata/tmdb.js';
 import type { Lang } from '../services/tmdb-client.js';
+import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 
 const LOGS_DIR = path.resolve(process.cwd(), 'logs');
 const TV_LOG_FILE = path.join(LOGS_DIR, 'tv.log');
+const MAX_TV_LOG_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function sanitizeLogText(input: any, maxLen = 2000): string {
+  return String(input ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\x1b\[[0-9;]*m/g, '')
+    .slice(0, maxLen);
+}
 
 interface TvLogBody {
   level?: string;
@@ -24,17 +33,27 @@ export function tvRoutes(app: FastifyInstance, provider: TmdbProvider) {
       }
 
       const body = (req.body || {}) as TvLogBody;
-      const now = body.time || new Date().toISOString();
-      const level = (body.level || 'error').toUpperCase();
-      const category = body.category ? `[${body.category}]` : '[client]';
-      const msg = body.message || 'No message';
+      const now = sanitizeLogText(body.time || new Date().toISOString(), 64);
+      const level = sanitizeLogText((body.level || 'error').toUpperCase(), 16);
+      const category = body.category ? `[${sanitizeLogText(body.category, 64)}]` : '[client]';
+      const msg = sanitizeLogText(body.message || 'No message', 2000);
       let detailsStr = '';
       if (body.details) {
-        detailsStr = typeof body.details === 'object' ? JSON.stringify(body.details) : String(body.details);
+        detailsStr = sanitizeLogText(
+          typeof body.details === 'object' ? JSON.stringify(body.details) : String(body.details),
+          4000
+        );
       }
 
+      // Rotate if file exceeds max size
+      try {
+        if (fs.existsSync(TV_LOG_FILE) && fs.statSync(TV_LOG_FILE).size > MAX_TV_LOG_BYTES) {
+          fs.renameSync(TV_LOG_FILE, `${TV_LOG_FILE}.old`);
+        }
+      } catch { }
+
       const logLine = `[${now}] [${level}] ${category} ${msg}${detailsStr ? ' | ' + detailsStr : ''}\n`;
-      fs.appendFileSync(TV_LOG_FILE, logLine, 'utf8');
+      await fs.promises.appendFile(TV_LOG_FILE, logLine, 'utf8');
 
       // Also print in server terminal with color
       if (level === 'ERROR') {
@@ -51,14 +70,22 @@ export function tvRoutes(app: FastifyInstance, provider: TmdbProvider) {
     }
   });
 
-  app.get('/api/tv/logs', async (req, reply) => {
+  app.get('/api/tv/logs', { preHandler: [requireAuth] }, async (req: AuthenticatedRequest, reply) => {
+    if (req.user?.role !== 'admin') {
+      return reply.status(403).send({ error: 'Admin only' });
+    }
     try {
       if (!fs.existsSync(TV_LOG_FILE)) {
         return { count: 0, lines: [] };
       }
-      const content = fs.readFileSync(TV_LOG_FILE, 'utf8');
+      const stat = fs.statSync(TV_LOG_FILE);
+      const readSize = Math.min(stat.size, 256 * 1024);
+      const fd = fs.openSync(TV_LOG_FILE, 'r');
+      const buf = Buffer.alloc(readSize);
+      fs.readSync(fd, buf, 0, readSize, Math.max(0, stat.size - readSize));
+      fs.closeSync(fd);
+      const content = buf.toString('utf8');
       const lines = content.trim().split('\n').filter(Boolean);
-      // Return last 300 lines
       const recent = lines.slice(-300);
       return { count: recent.length, total: lines.length, lines: recent };
     } catch (e: any) {
@@ -66,7 +93,10 @@ export function tvRoutes(app: FastifyInstance, provider: TmdbProvider) {
     }
   });
 
-  app.delete('/api/tv/logs', async () => {
+  app.delete('/api/tv/logs', { preHandler: [requireAuth] }, async (req: AuthenticatedRequest, reply) => {
+    if (req.user?.role !== 'admin') {
+      return reply.status(403).send({ error: 'Admin only' });
+    }
     try {
       if (fs.existsSync(TV_LOG_FILE)) {
         fs.unlinkSync(TV_LOG_FILE);

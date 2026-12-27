@@ -45,8 +45,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         networkClient = NetworkClient(
-            baseUrlProvider = { runBlocking { preferences.serverUrl.first().orEmpty() } },
-            tokenProvider = { runBlocking { preferences.accessToken.first() } },
+            baseUrlProvider = { AppPreferences.cachedServerUrl.ifBlank { runBlocking { preferences.serverUrl.first().orEmpty() } } },
+            tokenProvider = { AppPreferences.cachedAccessToken ?: runBlocking { preferences.accessToken.first() } },
             preferences = preferences
         )
 
@@ -551,6 +551,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun nextEpisodeOrEnd() {
+        if (_uiState.value.isSwitchingEpisode) return
         if (activeMediaType != "tv") {
             val durMs = player.durationMs.value
             if (durMs > 5000L) {
@@ -698,7 +699,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
             try {
                 val serverUrl = preferences.serverUrl.first().orEmpty()
-                val api = networkClient?.createApiService(serverUrl) ?: return@launch
+                val api = networkClient?.createApiService(serverUrl)
+                if (api == null) {
+                    _uiState.update { it.copy(isSwitchingEpisode = false, statusMessage = "Нет подключения к серверу") }
+                    return@launch
+                }
 
                 val videoExtensions = listOf(".mkv", ".mp4", ".avi", ".ts", ".m4v", ".webm", ".mov")
 

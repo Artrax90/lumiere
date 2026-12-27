@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -372,7 +372,7 @@ fun AllCastDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(cast, key = { it.id ?: it.name.hashCode().toLong() }) { actor ->
+                    itemsIndexed(cast, key = { index, actor -> "${actor.id ?: actor.name.hashCode().toLong()}_$index" }) { _, actor ->
                         WgtActorCard(
                             actor = actor,
                             imageUrl = resolveImageUrl(actor.image),
@@ -437,7 +437,7 @@ fun CastRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(cast, key = { it.id ?: it.name.hashCode().toLong() }) { actor ->
+            itemsIndexed(cast, key = { index, actor -> "${actor.id ?: actor.name.hashCode().toLong()}_$index" }) { _, actor ->
                 WgtActorCard(
                     actor = actor,
                     imageUrl = resolveImageUrl(actor.image),

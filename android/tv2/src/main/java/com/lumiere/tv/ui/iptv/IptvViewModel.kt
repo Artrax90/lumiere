@@ -70,8 +70,9 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         networkClient = NetworkClient(
-            baseUrlProvider = { runBlocking { preferences.serverUrl.first().orEmpty() } },
-            tokenProvider = { runBlocking { preferences.accessToken.first() } }
+            baseUrlProvider = { AppPreferences.cachedServerUrl.ifBlank { runBlocking { preferences.serverUrl.first().orEmpty() } } },
+            tokenProvider = { AppPreferences.cachedAccessToken ?: runBlocking { preferences.accessToken.first() } },
+            preferences = preferences
         )
 
         player = LumierePlayer(application.applicationContext, networkClient!!.okHttpClient)

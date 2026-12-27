@@ -554,6 +554,9 @@
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
             console.log('[HLS] Recovering network error...');
             hls.startLoad();
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            console.log('[HLS] Recovering media error...');
+            hls.recoverMediaError();
           } else {
             self._emit('error', { message: 'HLS error: ' + data.details });
           }

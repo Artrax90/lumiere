@@ -51,7 +51,6 @@ export default function MovieDetails({ title, onBack, onPlay, onSelect }: MovieD
   const allCastTriggerRef = useRef<HTMLButtonElement>(null);
   const allCastGridRef = useRef<HTMLDivElement>(null);
   const allCastCloseBtnRef = useRef<HTMLButtonElement>(null);
-  const [isLightBg, setIsLightBg] = useState(false);
 
   useEffect(() => {
     if (!showAllCastModal) return;
@@ -276,68 +275,42 @@ export default function MovieDetails({ title, onBack, onPlay, onSelect }: MovieD
   }, [trailerStream]);
 
   useEffect(() => {
-    const bgUrl = displayTitle.backdrop || displayTitle.poster;
-    if (!bgUrl) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 40;
-        canvas.height = 40;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        const sx = img.naturalWidth * 0.5;
-        const sy = 0;
-        const sw = img.naturalWidth * 0.5;
-        const sh = img.naturalHeight * 0.6;
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 40, 40);
-        const data = ctx.getImageData(0, 0, 40, 40).data;
-        let sum = 0, count = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          sum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-          count++;
-        }
-        const avg = count > 0 ? (sum / count) / 255 : 0;
-        setIsLightBg(avg > 0.45);
-      } catch {
-        setIsLightBg(false);
-      }
-    };
-    img.onerror = () => setIsLightBg(false);
-    img.src = bgUrl;
-  }, [displayTitle.backdrop, displayTitle.poster]);
-
-  useEffect(() => {
     setImgLoaded(false);
     setExpanded(false);
     setShowTrailer(false);
     setTrailerUrl(null);
     setTrailerError(null);
+    setFavorited(false);
+    setIsSubscribed(false);
+    setInLibrary(false);
+    setSimilarTitles([]);
+    setCollection(null);
+    setShowAllCastModal(false);
+    setSelectedPersonId(null);
     window.scrollTo({ top: 0, behavior: 'instant' });
 
     let active = true;
+    const isTv = title.type === 'tv' || title.type === 'show';
     // Check initial favorite status
     serverFetch('/api/user/favorites')
       .then((res) => res.json())
       .then((data) => {
-        if (active && data.favorites?.some((f: any) => f.tmdbId === title.id)) {
-          setFavorited(true);
+        if (active) {
+          setFavorited(Boolean(data.favorites?.some((f: any) => Number(f.tmdbId) === Number(title.id))));
         }
       })
       .catch(() => {});
 
     const token = localStorage.getItem('lumiere_access');
     if (token) {
-      const isTv = (title.type === 'tv' || title.type === 'show');
       const mType = isTv ? 'tv' : 'movie';
       serverFetch(`/api/notifications/is-subscribed/${title.id}?mediaType=${mType}`, {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then((res) => res.json())
         .then((data) => {
-          if (active && data && data.isSubscribed) {
-            setIsSubscribed(true);
+          if (active) {
+            setIsSubscribed(Boolean(data && data.isSubscribed));
           }
         })
         .catch(() => {});
@@ -356,11 +329,9 @@ export default function MovieDetails({ title, onBack, onPlay, onSelect }: MovieD
           }
         })
         .catch(() => {});
-    } else {
-      setCollection(null);
     }
 
-    const mediaType = title.type === 'tv' ? 'tv' : 'movies';
+    const mediaType = isTv ? 'tv' : 'movies';
     serverFetch(`/api/${mediaType}/${title.id}/recommendations?lang=ru`)
       .then((res) => res.json())
       .then((data) => {
@@ -384,7 +355,7 @@ export default function MovieDetails({ title, onBack, onPlay, onSelect }: MovieD
       .then((data) => {
         if (!active || !data.watchlist) return;
         const exists = data.watchlist.some((w: any) => Number(w.tmdbId) === Number(title.id));
-        if (exists) setInLibrary(true);
+        setInLibrary(Boolean(exists));
       })
       .catch(() => {});
 

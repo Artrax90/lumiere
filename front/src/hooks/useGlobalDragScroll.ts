@@ -76,6 +76,9 @@ export function useGlobalDragScroll() {
         activeContainer.style.removeProperty('user-select');
         activeContainer = null;
       }
+      if (hasMoved) {
+        setTimeout(() => { hasMoved = false; }, 0);
+      }
     };
 
     // Capture and suppress accidental clicks on links/cards if the user dragged

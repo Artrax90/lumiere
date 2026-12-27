@@ -3,11 +3,25 @@ import os from 'os';
 import http from 'http';
 import { join } from 'path';
 import { existsSync, readdirSync, readFileSync, createReadStream, mkdirSync, rmSync, statSync, unlinkSync } from 'fs';
-import { exec, execSync, spawn } from 'child_process';
+import { exec, execFile, execSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import { config } from '../config.js';
 
 const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+function safeTorrentIndex(raw?: string): number {
+  const n = parseInt(String(raw ?? '0'), 10);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function setBoundedMap<K, V>(map: Map<K, V>, key: K, value: V, maxSize = 500): void {
+  if (map.size >= maxSize && !map.has(key)) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
 
 let jacredUrl = config.jacred.url;
 let _cachedTorrUrl = config.torrserver.url;
@@ -1621,9 +1635,11 @@ export function torrentRoutes(app: FastifyInstance) {
 
     try {
       const torrUrl = await getActiveTorrServerUrl();
-      const streamUrl = `${torrUrl}/stream?link=${encodeURIComponent(link)}&index=${index || 0}&play`;
-      const { stdout: probe } = await execAsync(
-        `ffprobe -v quiet -print_format json -show_streams -probesize 5000000 -analyzeduration 5000000 "${streamUrl}"`,
+      const idx = safeTorrentIndex(index);
+      const streamUrl = `${torrUrl}/stream?link=${encodeURIComponent(link)}&index=${idx}&play`;
+      const { stdout: probe } = await execFileAsync(
+        'ffprobe',
+        ['-v', 'quiet', '-print_format', 'json', '-show_streams', '-probesize', '5000000', '-analyzeduration', '5000000', streamUrl],
         { timeout: 12000, maxBuffer: 1024 * 1024 }
       );
       const streams = JSON.parse(probe).streams || [];
@@ -1660,7 +1676,7 @@ export function torrentRoutes(app: FastifyInstance) {
         }));
 
       const result = { audioTracks, subtitleTracks };
-      torrentTracksCache.set(cacheKey, { data: result, expires: Date.now() + 24 * 3600 * 1000 });
+      setBoundedMap(torrentTracksCache, cacheKey, { data: result, expires: Date.now() + 24 * 3600 * 1000 }, 500);
       return result;
     } catch (err: any) {
       console.warn('Track probe warning:', err.message);
@@ -1687,15 +1703,17 @@ export function torrentRoutes(app: FastifyInstance) {
 
     try {
       const torrUrl = await getActiveTorrServerUrl();
-      const streamUrl = `${torrUrl}/stream?link=${encodeURIComponent(link)}&index=${index || 0}&play`;
+      const idx = safeTorrentIndex(index);
+      const streamUrl = `${torrUrl}/stream?link=${encodeURIComponent(link)}&index=${idx}&play`;
 
       // Try to get accurate duration with large probesize
       let dur = 0;
 
       // Method 1: format-level duration with large probesize
       try {
-        const { stdout: fmtResult } = await execAsync(
-          `ffprobe -v quiet -print_format json -show_format -probesize 1000000 -analyzeduration 1000000 "${streamUrl}"`,
+        const { stdout: fmtResult } = await execFileAsync(
+          'ffprobe',
+          ['-v', 'quiet', '-print_format', 'json', '-show_format', '-probesize', '1000000', '-analyzeduration', '1000000', streamUrl],
           { timeout: 25000 }
         );
         const fmtData = JSON.parse(fmtResult);
@@ -1705,8 +1723,9 @@ export function torrentRoutes(app: FastifyInstance) {
       // Method 2: stream-level duration if format is wrong
       if (dur <= 0) {
         try {
-          const { stdout: streamResult } = await execAsync(
-            `ffprobe -v quiet -print_format json -show_streams -select_streams v:0 "${streamUrl}"`,
+          const { stdout: streamResult } = await execFileAsync(
+            'ffprobe',
+            ['-v', 'quiet', '-print_format', 'json', '-show_streams', '-select_streams', 'v:0', streamUrl],
             { timeout: 30000 }
           );
           const streamData = JSON.parse(streamResult);
@@ -1967,13 +1986,14 @@ export function torrentRoutes(app: FastifyInstance) {
         let codec = probedVideoCodecs.get(probeKey);
         if (!codec) {
           try {
-            const { stdout: probeOut } = await execAsync(
-              `ffprobe -v quiet -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 "${streamUrl}"`,
+            const { stdout: probeOut } = await execFileAsync(
+              'ffprobe',
+              ['-v', 'quiet', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', streamUrl],
               { timeout: 2500 }
             );
             codec = probeOut.trim().toLowerCase();
             if (codec) {
-              probedVideoCodecs.set(probeKey, codec);
+              setBoundedMap(probedVideoCodecs, probeKey, codec, 500);
             }
           } catch {}
         }
@@ -2337,13 +2357,15 @@ export function torrentRoutes(app: FastifyInstance) {
     }
 
     try {
-      const streamUrl = `${TORRSERVER_URL}/stream?link=${encodeURIComponent(link)}&index=${index || 0}&play`;
+      const idx = safeTorrentIndex(index);
+      const streamUrl = `${TORRSERVER_URL}/stream?link=${encodeURIComponent(link)}&index=${idx}&play`;
 
       // Probe for subtitle tracks
       let subtitles: Array<{ id: number; lang: string; label: string }> = [];
       try {
-        const { stdout: probe } = await execAsync(
-          `ffprobe -v quiet -print_format json -show_streams "${streamUrl}"`,
+        const { stdout: probe } = await execFileAsync(
+          'ffprobe',
+          ['-v', 'quiet', '-print_format', 'json', '-show_streams', streamUrl],
           { timeout: 30000, maxBuffer: 1024 * 1024 }
         );
         const streams = JSON.parse(probe).streams || [];
@@ -2435,7 +2457,7 @@ export function torrentRoutes(app: FastifyInstance) {
         subArgs.push(
           '-i', streamUrl,
           '-vn', '-an',
-          '-map', `0:s:${trackId}`,
+          '-map', `0:s:${safeTorrentIndex(String(trackId))}`,
           '-c:s', 'webvtt',
         );
         if (seekSec > 0) {

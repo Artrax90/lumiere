@@ -262,13 +262,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val syncData = runCatching { api.pullSync() }.getOrNull()
                 if (syncData != null) {
                     val continueWatching = syncData.watchHistory.map { item ->
+                        val epLabel = if (item.mediaType == "tv" && (item.season ?: 0) > 0 && (item.episode ?: 0) > 0) {
+                            "S${item.season} E${item.episode}"
+                        } else null
+                        val pct = if ((item.duration ?: 0L) > 0L) {
+                            ((item.progress ?: 0L).toDouble() / (item.duration ?: 1L).toDouble()) * 100.0
+                        } else {
+                            (item.progress ?: 0L).toDouble()
+                        }
                         Title(
                             id = item.tmdbId,
                             tmdbId = item.tmdbId,
                             name = item.titleName,
                             type = item.mediaType,
                             poster = item.poster,
-                            progress = (item.progress ?: 0L).toDouble()
+                            progress = pct,
+                            episode = epLabel
                         )
                     }
                     _uiState.update { it.copy(continueWatching = continueWatching) }

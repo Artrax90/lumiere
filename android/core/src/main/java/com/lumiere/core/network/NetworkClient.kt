@@ -5,6 +5,8 @@ import com.lumiere.core.storage.AppPreferences
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -30,15 +32,25 @@ class NetworkClient(
         encodeDefaults = true
     }
 
+    private val refreshLock = Any()
+    private val refreshClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val authAndHeaderInterceptor = Interceptor { chain ->
         val original = chain.request()
         val builder = original.newBuilder()
             .header("x-lumiere-tv", "1")
             .header("x-lumiere-client", "tv")
 
-        val token = tokenProvider() ?: preferences?.let { prefs ->
-            runBlocking { prefs.accessToken.first() }
-        }
+        val token = AppPreferences.cachedAccessToken?.takeIf { it.isNotBlank() }
+            ?: tokenProvider()
+            ?: preferences?.let { prefs ->
+                runBlocking { prefs.accessToken.first() }
+            }
         if (!token.isNullOrBlank() && original.header("Authorization") == null) {
             builder.header("Authorization", "Bearer $token")
         }
@@ -64,48 +76,58 @@ class NetworkClient(
         .authenticator { _, response ->
             if (responseCount(response) >= 3) return@authenticator null
             val prefs = preferences ?: return@authenticator null
-            val refreshToken = runBlocking { prefs.refreshToken.first() }
-            if (refreshToken.isNullOrBlank()) return@authenticator null
-            val serverUrl = baseUrlProvider()
-            if (serverUrl.isBlank()) return@authenticator null
-
-            try {
-                val refreshClient = OkHttpClient.Builder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(10, TimeUnit.SECONDS)
-                    .build()
-                val body = """{"refreshToken":"$refreshToken"}""".toRequestBody("application/json".toMediaType())
-                val req = okhttp3.Request.Builder()
-                    .url("${serverUrl.trimEnd('/')}/api/auth/refresh")
-                    .post(body)
-                    .build()
-                val refreshResp = refreshClient.newCall(req).execute()
-                if (refreshResp.isSuccessful) {
-                    val respStr = refreshResp.body?.string().orEmpty()
-                    val parsed = json.decodeFromString<RefreshResponse>(respStr)
-                    runBlocking { prefs.setTokens(parsed.accessToken, parsed.refreshToken) }
+            synchronized(refreshLock) {
+                val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ")?.trim()
+                val latestToken = AppPreferences.cachedAccessToken
+                if (!latestToken.isNullOrBlank() && latestToken != requestToken) {
                     return@authenticator response.request.newBuilder()
-                        .header("Authorization", "Bearer ${parsed.accessToken}")
+                        .header("Authorization", "Bearer $latestToken")
                         .build()
                 }
-            } catch (_: Exception) {}
-            null
+                val refreshToken = runBlocking { prefs.refreshToken.first() }
+                if (refreshToken.isNullOrBlank()) return@authenticator null
+                val serverUrl = baseUrlProvider().ifBlank { AppPreferences.cachedServerUrl }
+                if (serverUrl.isBlank()) return@authenticator null
+
+                try {
+                    val payload = buildJsonObject { put("refreshToken", refreshToken) }.toString()
+                    val body = payload.toRequestBody("application/json".toMediaType())
+                    val req = okhttp3.Request.Builder()
+                        .url("${serverUrl.trimEnd('/')}/api/auth/refresh")
+                        .post(body)
+                        .build()
+                    refreshClient.newCall(req).execute().use { refreshResp ->
+                        if (refreshResp.isSuccessful) {
+                            val respStr = refreshResp.body?.string().orEmpty()
+                            val parsed = json.decodeFromString<RefreshResponse>(respStr)
+                            runBlocking { prefs.setTokens(parsed.accessToken, parsed.refreshToken) }
+                            return@authenticator response.request.newBuilder()
+                                .header("Authorization", "Bearer ${parsed.accessToken}")
+                                .build()
+                        }
+                    }
+                } catch (_: Exception) {}
+                null
+            }
         }
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
         })
         .build()
 
+    private val apiServiceCache = java.util.concurrent.ConcurrentHashMap<String, LumiereApiService>()
+
     fun createApiService(baseUrl: String = baseUrlProvider()): LumiereApiService {
         val cleanBaseUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
-        val contentType = "application/json".toMediaType()
-
-        return Retrofit.Builder()
-            .baseUrl(cleanBaseUrl)
-            .client(okHttpClient)
-            .addConverterFactory(json.asConverterFactory(contentType))
-            .build()
-            .create(LumiereApiService::class.java)
+        return apiServiceCache.getOrPut(cleanBaseUrl) {
+            val contentType = "application/json".toMediaType()
+            Retrofit.Builder()
+                .baseUrl(cleanBaseUrl)
+                .client(okHttpClient)
+                .addConverterFactory(json.asConverterFactory(contentType))
+                .build()
+                .create(LumiereApiService::class.java)
+        }
     }
 
     companion object {

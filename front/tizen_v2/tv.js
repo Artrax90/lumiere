@@ -365,9 +365,6 @@
     var hasDetailContent = detailContent && detailContent.children.length > 0;
 
     var targetDetail = state.activePlayerMedia || (state.detail && state.detail.id ? state.detail : null);
-    if (!targetDetail && movieId) {
-      targetDetail = { id: movieId, type: mediaType || 'movie' };
-    }
     state.activePlayerMedia = null;
 
     if (state.playerOpenedFrom === 'detail' && detail && targetDetail && targetDetail.id && targetDetail.type !== 'iptv') {
@@ -498,28 +495,32 @@
       var sUrl = (serverUrl || API || '').replace(/\/+$/, '');
       if (!sUrl) return;
       var xhr = new XMLHttpRequest();
-      xhr.open('GET', sUrl + '/tv/index.html?ts=' + Date.now(), false);
+      xhr.open('GET', sUrl + '/tv/index.html?ts=' + Date.now(), true);
+      xhr.timeout = 8000;
       try { xhr.overrideMimeType('text/html; charset=utf-8'); } catch(me) {}
       try {
         xhr.setRequestHeader('X-Lumiere-TV', '1');
         xhr.setRequestHeader('X-Lumiere-Client', 'tizen-tv');
       } catch(he) {}
-      xhr.send();
-      if (xhr.status === 200 && xhr.responseText) {
-        var bodyMatch = xhr.responseText.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-        if (bodyMatch && bodyMatch[1]) {
-          var cleanHtml = bodyMatch[1].replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-          document.body.innerHTML = cleanHtml;
-          console.log('[Lumiere] Successfully synced complete DOM from /tv/index.html');
-          if (window._appStarted) {
-            var ld = document.getElementById('loading');
-            var ap = document.getElementById('app');
-            if (ld) { ld.classList.add('hidden'); ld.style.display = 'none'; }
-            if (ap) { ap.classList.remove('hidden'); ap.style.display = 'block'; }
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4 || xhr.status !== 200 || !xhr.responseText) return;
+        try {
+          var bodyMatch = xhr.responseText.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+          if (bodyMatch && bodyMatch[1]) {
+            var cleanHtml = bodyMatch[1].replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+            document.body.innerHTML = cleanHtml;
+            console.log('[Lumiere] Successfully synced complete DOM from /tv/index.html');
+            if (window._appStarted) {
+              var ld = document.getElementById('loading');
+              var ap = document.getElementById('app');
+              if (ld) { ld.classList.add('hidden'); ld.style.display = 'none'; }
+              if (ap) { ap.classList.remove('hidden'); ap.style.display = 'block'; }
+            }
           }
-          return;
-        }
-      }
+        } catch(se) {}
+      };
+      xhr.send();
+      return;
     } catch(e) {
       console.warn('[Lumiere] DOM sync from server failed:', e);
     }
@@ -941,8 +942,8 @@
       $name.textContent = displayName;
       if ($avatar) {
         if (user.avatar) {
-          if (user.avatar.indexOf('http') === 0 || user.avatar.indexOf('/') === 0) {
-            $avatar.innerHTML = '<img src="' + user.avatar + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />';
+          if (user.avatar.indexOf('http://') === 0 || user.avatar.indexOf('https://') === 0 || user.avatar.indexOf('/') === 0) {
+            $avatar.innerHTML = '<img src="' + esc(user.avatar) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />';
           } else {
             $avatar.textContent = user.avatar;
           }
@@ -1359,20 +1360,20 @@
 
       var subnet = subnets[sIdx++];
       if (msgEl) {
-        msgEl.innerHTML = '🔍 Поиск сервера Lumière в сети <b style="color:#e8c170;">' + subnet + 'x:3500</b>...';
+        msgEl.innerHTML = '🔍 Поиск сервера Lumière в сети <b style="color:#e8c170;">' + esc(subnet) + 'x:3500</b>...';
       }
 
       currentScanAborter = scanSubnetForLumiere(
         subnet,
         function(foundUrl) {
           if (msgEl) {
-            msgEl.innerHTML = '✓ Найден сервер Lumière: <b style="color:#6ee7b7;">' + foundUrl + '</b>! Подключение...';
+            msgEl.innerHTML = '✓ Найден сервер Lumière: <b style="color:#6ee7b7;">' + esc(foundUrl) + '</b>! Подключение...';
           }
           applyNewServer(foundUrl);
         },
         function(completed, total) {
           if (msgEl) {
-            msgEl.innerHTML = '🔍 Поиск сервера Lumière в сети <b style="color:#e8c170;">' + subnet + 'x:3500</b> (' + completed + '/' + total + ')...';
+            msgEl.innerHTML = '🔍 Поиск сервера Lumière в сети <b style="color:#e8c170;">' + esc(subnet) + 'x:3500</b> (' + completed + '/' + total + ')...';
           }
         },
         function() {
@@ -1926,10 +1927,12 @@
       try {
         if (typeof loadNotifications === 'function') loadNotifications();
         if (typeof loadEpgReminders === 'function') loadEpgReminders();
-        setInterval(function() {
+        if (window._lumiereNotifInterval) clearInterval(window._lumiereNotifInterval);
+        if (window._lumiereEpgReminderInterval) clearInterval(window._lumiereEpgReminderInterval);
+        window._lumiereNotifInterval = setInterval(function() {
           if (typeof loadNotifications === 'function') loadNotifications();
         }, 60000);
-        setInterval(function() {
+        window._lumiereEpgReminderInterval = setInterval(function() {
           if (typeof checkEpgReminders === 'function') checkEpgReminders();
         }, 2500);
       } catch(ne) {
@@ -4624,10 +4627,13 @@
     }
 
     // Loading state (only when not cached)
+    var reqSeq = (state._detailLoadSeq || 0) + 1;
+    state._detailLoadSeq = reqSeq;
     renderDetailLoading(title);
 
     var detailUrl = isKp ? ('/api/kp/' + (title.kpId || title.id)) : ('/api/' + type + '/' + title.id);
     apiFetch(detailUrl, function(err, data) {
+      if (state._detailLoadSeq !== reqSeq) return;
       if (!state._detailCache) state._detailCache = {};
       if (data && data.id) {
         if (isKp) {
@@ -10374,8 +10380,8 @@
 
     if ($avatarLarge) {
       if (user && user.avatar) {
-        if (user.avatar.indexOf('http') === 0 || user.avatar.indexOf('/') === 0) {
-          $avatarLarge.innerHTML = '<img src="' + user.avatar + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />';
+        if (user.avatar.indexOf('http://') === 0 || user.avatar.indexOf('https://') === 0 || user.avatar.indexOf('/') === 0) {
+          $avatarLarge.innerHTML = '<img src="' + esc(user.avatar) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />';
         } else {
           $avatarLarge.textContent = user.avatar;
         }
@@ -10801,10 +10807,13 @@
       var key = e.key;
 
       // Android TV / Remote keycode normalization
-      if (code === 19) { code = 38; key = 'ArrowUp'; }
-      if (code === 20) { code = 40; key = 'ArrowDown'; }
-      if (code === 21) { code = 37; key = 'ArrowLeft'; }
-      if (code === 22) { code = 39; key = 'ArrowRight'; }
+      // Note: On Samsung Tizen, keyCode 19 is MediaPause! Preserve it when player is open.
+      var _pEl = document.getElementById('player-container');
+      var _isPlayerOpen = _pEl && !_pEl.classList.contains('hidden') && _pEl.innerHTML !== '';
+      if (code === 19 && !_isPlayerOpen) { code = 38; key = 'ArrowUp'; }
+      if (code === 20 && !_isPlayerOpen) { code = 40; key = 'ArrowDown'; }
+      if (code === 21 && !_isPlayerOpen) { code = 37; key = 'ArrowLeft'; }
+      if (code === 22 && !_isPlayerOpen) { code = 39; key = 'ArrowRight'; }
       if (code === 23 || code === 66) { code = 13; key = 'Enter'; }
       if (code === 4) { code = 27; key = 'Escape'; }
       if (code === 85 || code === 126 || code === 127) { key = 'MediaPlayPause'; }
@@ -11924,6 +11933,17 @@
     var isCol = (focused.parentElement && focused.parentElement.id === 'detail-collection-items');
     var isRec = (focused.parentElement && focused.parentElement.id === 'detail-rec-items');
 
+    var activeTrailerModal = document.getElementById('trailer-modal');
+    if (activeTrailerModal) {
+      if (code === 10009 || code === 27 || isEnterKey(code, key)) {
+        activeTrailerModal.remove();
+        var activeTrailerBtn = document.getElementById('detail-trailer-btn');
+        if (activeTrailerBtn) setDetailFocus(activeTrailerBtn);
+      }
+      if (e && e.preventDefault) e.preventDefault();
+      return;
+    }
+
     switch (code) {
       case 10009: // Back
       case 27:
@@ -12114,7 +12134,11 @@
             if (smBtnU && smBtnU.offsetParent !== null) {
               setDetailFocus(smBtnU);
             } else {
-              var lastItemU = $detail.querySelector('.detail-tab-pane.active .torrent-item:last-of-type, .detail-tab-pane.active .episode-card:last-of-type, .detail-tab-pane.active .source-item:last-of-type');
+              var allItemsU = $detail.querySelectorAll('.detail-tab-pane.active .torrent-item, .detail-tab-pane.active .episode-card, .detail-tab-pane.active .source-item');
+              var lastItemU = null;
+              for (var li = allItemsU.length - 1; li >= 0; li--) {
+                if (allItemsU[li].offsetParent !== null) { lastItemU = allItemsU[li]; break; }
+              }
               if (lastItemU) {
                 setDetailFocus(lastItemU);
               } else {
@@ -13035,7 +13059,7 @@
   // ========== Utilities ==========
   function esc(str) {
     if (!str) return '';
-    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
   // Expose methods and states to window for test automation and diagnostics
@@ -13085,6 +13109,7 @@
 
   // Background Remote Command Polling for TV when player is closed
   function pollTvBroadcastCommands() {
+    if (!API) return;
     var pContainer = document.getElementById('player-container');
     var isPlayerActive = pContainer && pContainer.style.display !== 'none' && !pContainer.classList.contains('hidden');
     if (isPlayerActive) return;
@@ -13098,8 +13123,19 @@
         console.log('[TV] Received broadcast command:', action, val);
         if (action === 'play_media' && val) {
           if (val.streamUrl) {
+            var rawStreamUrl = String(val.streamUrl);
+            var safeStreamUrl = null;
+            if (rawStreamUrl.indexOf('/') === 0 && rawStreamUrl.indexOf('//') !== 0) {
+              safeStreamUrl = API + rawStreamUrl;
+            } else if (/^https?:\/\//i.test(rawStreamUrl)) {
+              safeStreamUrl = rawStreamUrl;
+            }
+            if (!safeStreamUrl) {
+              console.warn('[TV] Blocked unsafe broadcast streamUrl scheme:', rawStreamUrl);
+              continue;
+            }
             openPlayer({
-              url: val.streamUrl.indexOf('/') === 0 ? (API + val.streamUrl) : val.streamUrl,
+              url: safeStreamUrl,
               title: val.title || 'Скачанное видео',
               id: val.downloadId || 0,
               type: 'movie',

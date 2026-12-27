@@ -60,6 +60,10 @@ export function onlineRoutes(app: FastifyInstance) {
 
     // If this is a segment request
     if (seg) {
+      if (seg.includes('..') || /^([a-zA-Z]+:)?\/\//.test(seg)) {
+        reply.code(400);
+        return { error: 'Invalid segment path' };
+      }
       const cached = await getCdnBaseUrl(provider, id);
       if (!cached) {
         reply.code(404);
@@ -68,6 +72,11 @@ export function onlineRoutes(app: FastifyInstance) {
 
       const segmentUrl = `${cached.baseUrl}${seg}`;
       try {
+        const parsedSeg = new URL(segmentUrl);
+        if (parsedSeg.origin !== cached.origin) {
+          reply.code(403);
+          return { error: 'Forbidden segment origin' };
+        }
         const res = await fetchWithRetry(segmentUrl);
         if (!res.ok) {
           reply.code(res.status);
@@ -87,6 +96,16 @@ export function onlineRoutes(app: FastifyInstance) {
     // If this is a sub-playlist request
     if (url) {
       try {
+        const parsedUrl = new URL(url);
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          reply.code(400);
+          return { error: 'Invalid protocol' };
+        }
+        const cachedForOrigin = await getCdnBaseUrl(provider, id);
+        if (!cachedForOrigin || parsedUrl.origin !== cachedForOrigin.origin) {
+          reply.code(403);
+          return { error: 'Forbidden playlist origin' };
+        }
         const res = await fetchWithRetry(url);
         if (!res.ok) {
           reply.code(res.status);

@@ -610,9 +610,6 @@ export function iptvRoutes(app: FastifyInstance) {
       url = 'http://' + url;
     }
 
-    const prevTls = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
     try {
       let res: Response;
       try {
@@ -746,10 +743,6 @@ export function iptvRoutes(app: FastifyInstance) {
         };
       }
       return reply.code(500).send({ error: `Ошибка загрузки плейлиста: ${err.message}` });
-    } finally {
-      if (prevTls !== undefined) {
-        process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevTls;
-      }
     }
   });
 

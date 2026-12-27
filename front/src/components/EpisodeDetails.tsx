@@ -25,6 +25,8 @@ export default function EpisodeDetails({ episode, series: initialSeries, onBack,
   const prevEp = currentIdx > 0 ? seasonEpisodes[currentIdx - 1] : null;
   const nextEp = currentIdx < seasonEpisodes.length - 1 ? seasonEpisodes[currentIdx + 1] : null;
 
+  const torrentsRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setImgLoaded(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -46,7 +48,6 @@ export default function EpisodeDetails({ episode, series: initialSeries, onBack,
     );
   }
 
-  const torrentsRef = useRef<HTMLDivElement>(null);
   const episodeQuery = `${series.name} S${String(episode.season).padStart(2, '0')}E${String(episode.episode).padStart(2, '0')}`;
   const episodeTitle: Title = {
     ...series,

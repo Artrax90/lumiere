@@ -244,13 +244,18 @@ export default function Home({ heroTitles, onSelect, onPlay, onSelectCollection,
     positionsVersion
   ]);
 
+  const attemptedEnrichIdsRef = useRef<Set<number>>(new Set());
+
   // Enrich continueWatching items that lack backdrops, year, or proper title
   useEffect(() => {
     if (continueWatching.length === 0) return;
     const needEnrich = continueWatching.filter(
-      (t) => !t.backdrop || !t.year || t.year <= 1900 || t.name === 'Медиа' || !t.name
+      (t) =>
+        !attemptedEnrichIdsRef.current.has(Number(t.id)) &&
+        (!t.backdrop || !t.year || t.year <= 1900 || t.name === 'Медиа' || !t.name)
     );
     if (needEnrich.length === 0) return;
+    needEnrich.slice(0, 8).forEach((t) => attemptedEnrichIdsRef.current.add(Number(t.id)));
 
     let active = true;
     (async () => {

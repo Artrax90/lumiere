@@ -42,14 +42,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private var hasMoreKp = true
 
     init {
-        viewModelScope.launch {
-            val serverUrl = preferences.serverUrl.first().orEmpty()
-            val token = preferences.accessToken.first()
-            networkClient = NetworkClient(
-                baseUrlProvider = { serverUrl },
-                tokenProvider = { token }
-            )
-        }
+        networkClient = NetworkClient(
+            baseUrlProvider = { AppPreferences.cachedServerUrl.ifBlank { runBlocking { preferences.serverUrl.first().orEmpty() } } },
+            tokenProvider = { AppPreferences.cachedAccessToken ?: runBlocking { preferences.accessToken.first() } },
+            preferences = preferences
+        )
         viewModelScope.launch {
             preferences.searchHistory.collect { history ->
                 _uiState.update { it.copy(searchHistory = history) }

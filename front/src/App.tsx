@@ -188,8 +188,9 @@ export default function App() {
     }
   }, []);
 
-  // Synchronize actual watch time from server preferences on startup
+  // Synchronize actual watch time from server preferences on startup / login
   useEffect(() => {
+    if (!user || !serverReady) return;
     serverFetch('/api/user/preferences')
       .then((res) => res.json())
       .then((data) => {
@@ -203,7 +204,7 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [user, serverReady]);
 
   const { data: trendingMovies } = useTrending('movie');
 
@@ -314,6 +315,7 @@ export default function App() {
   }, [pushRoute, replaceRoute]);
 
   const lastSavedTime = useRef(0);
+  const lastKnownTimeRef = useRef(0);
   const watchTrackerRef = useRef<{
     lastVideoTime: number;
     lastClock: number;
@@ -398,6 +400,9 @@ export default function App() {
     }
     tracker.lastVideoTime = time;
     tracker.lastClock = now;
+    if (playing && time >= 0) {
+      lastKnownTimeRef.current = time;
+    }
 
     // Save position every 5 seconds
     if (playing && Math.abs(time - lastSavedTime.current) > 5) {
@@ -418,7 +423,8 @@ export default function App() {
 
   const handlePlayerExit = useCallback(() => {
     if (playing) {
-      savePlaybackPosition(playing.id, lastSavedTime.current, playing);
+      const finalTime = lastKnownTimeRef.current > 0 ? lastKnownTimeRef.current : lastSavedTime.current;
+      savePlaybackPosition(playing.id, finalTime, playing);
     }
 
     const tracker = watchTrackerRef.current;

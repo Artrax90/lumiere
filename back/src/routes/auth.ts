@@ -45,12 +45,9 @@ function isTvRequest(req: any): boolean {
 }
 
 function isLanRequest(req: any): boolean {
-  if (isTvRequest(req)) {
-    return true;
-  }
-
-  // Client IP check
-  const clientIp = getClientIp(req);
+  // Never trust client-spoofable headers (X-Lumiere-TV / User-Agent) for LAN bypass.
+  // Rely strictly on the socket / verified IP address.
+  const clientIp = req.socket?.remoteAddress || getClientIp(req);
   if (!clientIp) return false;
   const cleanIp = clientIp.replace(/^::ffff:/, '').trim();
 
@@ -64,8 +61,8 @@ function isLanRequest(req: any): boolean {
     return true;
   }
 
-  const parts = cleanIp.split('.').map(Number);
-  if (parts.length === 4 && parts.every((p) => !isNaN(p) && p >= 0 && p <= 255)) {
+  const parts: number[] = cleanIp.split('.').map(Number);
+  if (parts.length === 4 && parts.every((p: number) => !isNaN(p) && p >= 0 && p <= 255)) {
     // 10.0.0.0/8 and 192.168.0.0/16 are home/office LANs
     if (parts[0] === 10) return true;
     if (parts[0] === 192 && parts[1] === 168) return true;
@@ -202,7 +199,7 @@ export function authRoutes(app: FastifyInstance) {
       const accessToken = generateAccessToken(payload, tokenExpiry);
       const refreshToken = generateRefreshToken(payload, '90d');
 
-      try { await saveRefreshToken(user.id, refreshToken); } catch {}
+      try { await saveRefreshToken(user.id, refreshToken); } catch { }
 
       return {
         user: {
@@ -250,7 +247,7 @@ export function authRoutes(app: FastifyInstance) {
         const accessToken = generateAccessToken(payload, tokenExpiry);
         const refreshToken = generateRefreshToken(payload, '90d');
 
-        try { await saveRefreshToken(user.id, refreshToken); } catch {}
+        try { await saveRefreshToken(user.id, refreshToken); } catch { }
 
         return {
           user: {
@@ -265,7 +262,7 @@ export function authRoutes(app: FastifyInstance) {
           refreshToken,
         };
       }
-    } catch {}
+    } catch { }
 
     return reply.code(404).send({ error: 'Пользователи не найдены' });
   });
@@ -300,8 +297,10 @@ export function authRoutes(app: FastifyInstance) {
 
     const codeId = codeResult.rows[0].id;
 
+    const normalizedEmail = email.toLowerCase().trim();
+
     // Check email uniqueness
-    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
     if (existing.rows.length > 0) {
       return reply.code(409).send({ error: 'Email already registered' });
     }
@@ -309,7 +308,7 @@ export function authRoutes(app: FastifyInstance) {
     const passwordHash = await hashPassword(password);
     const result = await pool.query(
       'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id, email, name, avatar, created_at',
-      [email, passwordHash, name]
+      [normalizedEmail, passwordHash, name.trim()]
     );
 
     const user = result.rows[0];
@@ -358,7 +357,7 @@ export function authRoutes(app: FastifyInstance) {
           const accessToken = generateAccessToken(payload, tokenExpiry);
           const refreshToken = generateRefreshToken(payload, '90d');
 
-          try { await saveRefreshToken(user.id, refreshToken); } catch {}
+          try { await saveRefreshToken(user.id, refreshToken); } catch { }
 
           return {
             user: {
@@ -395,26 +394,47 @@ export function authRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: 'Invalid or expired refresh token' });
     }
 
+    let userRow: any = null;
     try {
       const session = await pool.query(
         'SELECT id FROM sessions WHERE refresh_token = $1 AND expires_at > NOW()',
         [refreshToken]
       );
 
-      if (session.rows.length === 0 && payload.userId !== 1) {
+      if (session.rows.length === 0) {
         return reply.code(401).send({ error: 'Refresh token not found or expired' });
       }
 
-      await deleteRefreshToken(refreshToken);
-    } catch {}
+      const uRes = await pool.query(
+        'SELECT id, email, name, role, is_kids FROM users WHERE id = $1',
+        [payload.userId]
+      );
+      if (uRes.rows.length === 0) {
+        return reply.code(401).send({ error: 'User not found' });
+      }
+      userRow = uRes.rows[0];
 
+      await deleteRefreshToken(refreshToken);
+    } catch (err: any) {
+      return reply.code(500).send({ error: 'Failed to validate session' });
+    }
+
+    const tokenPayload = {
+      userId: userRow.id,
+      email: userRow.email,
+      role: userRow.role || 'user',
+      isKids: !!userRow.is_kids,
+      name: userRow.name || undefined,
+    };
     const tokenExpiry = isTvRequest(req) ? '90d' : '30d';
-    const newAccessToken = generateAccessToken({ userId: payload.userId, email: payload.email }, tokenExpiry);
-    const newRefreshToken = generateRefreshToken({ userId: payload.userId, email: payload.email }, '90d');
+    const newAccessToken = generateAccessToken(tokenPayload, tokenExpiry);
+    const newRefreshToken = generateRefreshToken(tokenPayload, '90d');
 
     try {
-      await saveRefreshToken(payload.userId, newRefreshToken);
-    } catch {}
+      await saveRefreshToken(userRow.id, newRefreshToken);
+    } catch (err: any) {
+      return reply.code(500).send({ error: 'Failed to persist session' });
+    }
 
     return {
       accessToken: newAccessToken,
@@ -519,7 +539,7 @@ export function authRoutes(app: FastifyInstance) {
         users: result.rows.map((r) => {
           let prefs = r.preferences || {};
           if (typeof prefs === 'string') {
-            try { prefs = JSON.parse(prefs); } catch {}
+            try { prefs = JSON.parse(prefs); } catch { }
           }
           const tgChatId = String(prefs.telegram_chat_id || prefs.telegramChatId || '').trim();
           return {
@@ -669,7 +689,7 @@ export function authRoutes(app: FastifyInstance) {
         const prefRes = await pool.query('SELECT preferences FROM user_preferences WHERE user_id = $1', [targetUserId]);
         let prefs = prefRes.rows[0]?.preferences || {};
         if (typeof prefs === 'string') {
-          try { prefs = JSON.parse(prefs); } catch {}
+          try { prefs = JSON.parse(prefs); } catch { }
         }
         prefs.telegram_chat_id = (telegramChatId || '').trim();
         await pool.query(

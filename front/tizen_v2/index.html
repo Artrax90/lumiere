@@ -76,8 +76,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=1920,initial-scale=1,user-scalable=no">
   <title>Lumiere</title>
-  <link rel="stylesheet" href="./tv.css?v=2016">
-  <link rel="stylesheet" href="./player.css?v=2016">
+  <link rel="stylesheet" href="./tv.css?v=2018">
+  <link rel="stylesheet" href="./player.css?v=2018">
 </head>
 <body>
   <!-- Loading -->
@@ -604,10 +604,10 @@
     </div>
   </div>
 
-  <script src="./hls.min.js?v=2016" charset="UTF-8"></script>
-  <script src="./player-adapter.js?v=2016" charset="UTF-8"></script>
-  <script src="./player.js?v=2016" charset="UTF-8"></script>
-  <script src="./tv.js?v=2016" charset="UTF-8"></script>
+  <script src="./hls.min.js?v=2018" charset="UTF-8"></script>
+  <script src="./player-adapter.js?v=2018" charset="UTF-8"></script>
+  <script src="./player.js?v=2018" charset="UTF-8"></script>
+  <script src="./tv.js?v=2018" charset="UTF-8"></script>
   <script>
     // Test if JS executes
     document.addEventListener('DOMContentLoaded', function() {
@@ -640,8 +640,9 @@
         document.body.appendChild(el);
       }
       el.style.display = 'flex';
+      var safeMsg = String(msg || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       el.innerHTML = '<div style="color:#f87171;font-size:18px;max-width:700px;text-align:center;padding:20px;">' +
-        '<b>JS Error:</b><br>' + msg + '<br><small style="color:#9aa0ac;">line ' + line + ':' + col + '</small></div>' +
+        '<b>JS Error:</b><br>' + safeMsg + '<br><small style="color:#9aa0ac;">line ' + Number(line || 0) + ':' + Number(col || 0) + '</small></div>' +
         '<button onclick="location.reload()" style="margin-top:20px;padding:14px 28px;border-radius:10px;background:#6ee7b7;color:#0a0b0f;border:none;font-size:16px;cursor:pointer;">Reload</button>';
       var loading = document.getElementById('loading');
       if (loading) loading.style.display = 'none';

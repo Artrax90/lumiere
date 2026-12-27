@@ -514,16 +514,21 @@ class DetailsViewModel(
             val lastTorrent = preferences.getLastPlayedTorrent(mediaId, season)
                 ?: preferences.getLastPlayedTorrent(mediaId, 0)
             val updatedWatched = if (mediaType == "tv") preferences.getWatchedEpisodes(mediaId) else emptySet()
+            val prevSeason = _uiState.value.selectedSeason
+            val newSeason = if (mediaType == "tv") (preferences.getLastWatchedSeriesSeason(mediaId) ?: prevSeason) else prevSeason
             _uiState.update {
                 it.copy(
                     savedProgressSec = finalProgress,
                     lastPlayedTorrentMagnet = lastTorrent?.first,
                     lastPlayedTorrentTitle = lastTorrent?.second,
-                    selectedSeason = if (mediaType == "tv") (preferences.getLastWatchedSeriesSeason(mediaId) ?: it.selectedSeason) else it.selectedSeason,
+                    selectedSeason = newSeason,
                     lastWatchedSeason = if (mediaType == "tv") (preferences.getLastWatchedSeriesSeason(mediaId) ?: it.lastWatchedSeason) else it.lastWatchedSeason,
                     lastWatchedEpisodeNum = if (mediaType == "tv") (savedEp ?: it.lastWatchedEpisodeNum) else it.lastWatchedEpisodeNum,
                     watchedEpisodes = if (mediaType == "tv") updatedWatched else it.watchedEpisodes
                 )
+            }
+            if (mediaType == "tv" && newSeason != prevSeason) {
+                loadSeason(newSeason)
             }
 
             if (mediaType == "tv" && serverUrl.isNotBlank() && networkClient != null) {
@@ -690,7 +695,11 @@ class DetailsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isStartingStream = true, activeTorrent = torrent, errorMessage = null) }
             val serverUrl = preferences.serverUrl.first().orEmpty()
-            val api = networkClient?.createApiService(serverUrl) ?: return@launch
+            val api = networkClient?.createApiService(serverUrl)
+            if (api == null) {
+                _uiState.update { it.copy(isStartingStream = false, errorMessage = "Нет подключения к серверу") }
+                return@launch
+            }
 
             try {
                 var streamInfo = api.getTorrentStreamInfo(
@@ -1061,7 +1070,11 @@ class DetailsViewModel(
     fun toggleFavorite() {
         viewModelScope.launch {
             val serverUrl = preferences.serverUrl.first().orEmpty()
-            val api = networkClient?.createApiService(serverUrl) ?: return@launch
+            val api = networkClient?.createApiService(serverUrl)
+            if (api == null) {
+                _uiState.update { it.copy(isStartingStream = false, errorMessage = "Нет подключения к серверу") }
+                return@launch
+            }
             val cur = _uiState.value.isFavorite
             val title = _uiState.value.title
             val profileId = preferences.activeProfileId.first() ?: 1L
@@ -1090,7 +1103,11 @@ class DetailsViewModel(
     fun toggleWatchlist() {
         viewModelScope.launch {
             val serverUrl = preferences.serverUrl.first().orEmpty()
-            val api = networkClient?.createApiService(serverUrl) ?: return@launch
+            val api = networkClient?.createApiService(serverUrl)
+            if (api == null) {
+                _uiState.update { it.copy(isStartingStream = false, errorMessage = "Нет подключения к серверу") }
+                return@launch
+            }
             val cur = _uiState.value.isInWatchlist
             val title = _uiState.value.title
             val profileId = preferences.activeProfileId.first() ?: 1L
@@ -1121,7 +1138,11 @@ class DetailsViewModel(
     fun toggleNotificationSubscription() {
         viewModelScope.launch {
             val serverUrl = preferences.serverUrl.first().orEmpty()
-            val api = networkClient?.createApiService(serverUrl) ?: return@launch
+            val api = networkClient?.createApiService(serverUrl)
+            if (api == null) {
+                _uiState.update { it.copy(isStartingStream = false, errorMessage = "Нет подключения к серверу") }
+                return@launch
+            }
             val cur = _uiState.value.isSubscribed
             val title = _uiState.value.title
             val profileId = preferences.activeProfileId.first() ?: 1L
@@ -1152,7 +1173,11 @@ class DetailsViewModel(
     fun playTrailer(onTrailerReady: (streamUrl: String) -> Unit) {
         viewModelScope.launch {
             val serverUrl = preferences.serverUrl.first().orEmpty()
-            val api = networkClient?.createApiService(serverUrl) ?: return@launch
+            val api = networkClient?.createApiService(serverUrl)
+            if (api == null) {
+                _uiState.update { it.copy(isStartingStream = false, errorMessage = "Нет подключения к серверу") }
+                return@launch
+            }
             val targetType = if (mediaType == "tv") "tv" else "movies"
             try {
                 val trailerRes = api.getTrailer(targetType, mediaId)

@@ -8,13 +8,14 @@ import { config } from '../config.js';
 
 export function adminRoutes(app: FastifyInstance, db: Pool) {
   // Server status
-  app.get('/api/admin/server-status', { preHandler: requireAuth }, async (request: AuthenticatedRequest) => {
+  app.get('/api/admin/server-status', { preHandler: requireAuth }, async (request: AuthenticatedRequest, reply) => {
+    const role = request.user?.role;
     const userId = request.user!.userId;
 
-    // Check if user is admin (first user)
+    // Check if user is admin
     const users = await db.query('SELECT id FROM users ORDER BY id ASC LIMIT 1');
-    if (users.rows.length === 0 || users.rows[0].id !== userId) {
-      return { error: 'Admin only' };
+    if (role !== 'admin' && (users.rows.length === 0 || users.rows[0].id !== userId)) {
+      return reply.code(403).send({ error: 'Admin only' });
     }
 
     // Get user count
@@ -132,14 +133,15 @@ export function adminRoutes(app: FastifyInstance, db: Pool) {
   });
 
   // Clear cache
-  app.delete('/api/admin/cache/:type', { preHandler: requireAuth }, async (request: AuthenticatedRequest) => {
+  app.delete('/api/admin/cache/:type', { preHandler: requireAuth }, async (request: AuthenticatedRequest, reply) => {
+    const role = request.user?.role;
     const userId = request.user!.userId;
     const { type } = request.params as { type: string };
 
     // Check if user is admin
     const users = await db.query('SELECT id FROM users ORDER BY id ASC LIMIT 1');
-    if (users.rows.length === 0 || users.rows[0].id !== userId) {
-      return { error: 'Admin only' };
+    if (role !== 'admin' && (users.rows.length === 0 || users.rows[0].id !== userId)) {
+      return reply.code(403).send({ error: 'Admin only' });
     }
 
     let cleared = 0;

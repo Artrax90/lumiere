@@ -14,6 +14,7 @@ export function useSeason(tvId: number | null, seasonNumber: number | null, sour
 
     let cancelled = false;
     setLoading(true);
+    setError(null);
 
     const isKp = source === 'kp';
     const path = isKp ? `/api/kp/${tvId}/season/${seasonNumber}` : `/api/tv/${tvId}/season/${seasonNumber}`;

@@ -35,10 +35,12 @@ export function useSearch(query: string, debounceMs = 250) {
     setError(null);
 
     if (timerRef.current) clearTimeout(timerRef.current);
+    let cancelled = false;
 
     timerRef.current = setTimeout(() => {
       apiFetch<SearchResponse>('/api/search', { q: query })
         .then((res) => {
+          if (cancelled) return;
           const tmdb = res.tmdb || { results: res.results || [], count: (res.results || []).length };
           const kp = res.kp || { results: [], count: 0 };
 
@@ -64,12 +66,14 @@ export function useSearch(query: string, debounceMs = 250) {
           setLoading(false);
         })
         .catch((err) => {
+          if (cancelled) return;
           setError(err.message);
           setLoading(false);
         });
     }, debounceMs);
 
     return () => {
+      cancelled = true;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [query, debounceMs]);

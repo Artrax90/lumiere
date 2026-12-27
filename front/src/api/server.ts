@@ -127,14 +127,26 @@ async function tryRefreshToken(): Promise<boolean> {
 
 export async function serverFetch(path: string, init?: RequestInit): Promise<Response> {
   const base = getServerUrl();
-  const url = path.startsWith('http') ? path : `${base}${path}`;
+  const isAbsolute = /^https?:\/\//i.test(path);
+  const url = isAbsolute ? path : `${base}${path}`;
+
+  let isSameBackend = !isAbsolute;
+  if (isAbsolute) {
+    try {
+      const targetOrigin = new URL(url).origin;
+      const baseOrigin = base ? new URL(base).origin : (typeof window !== 'undefined' ? window.location.origin : '');
+      isSameBackend = Boolean(baseOrigin && targetOrigin === baseOrigin);
+    } catch {
+      isSameBackend = false;
+    }
+  }
 
   const token = localStorage.getItem('lumiere_access');
   const headers = new Headers(init?.headers);
-  if (token && !headers.has('Authorization')) {
+  if (token && isSameBackend && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  if (isTV()) {
+  if (isTV() && isSameBackend) {
     headers.set('x-lumiere-tv', '1');
     headers.set('x-lumiere-client', 'tv');
   }

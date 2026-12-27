@@ -1,5 +1,5 @@
 // Lumiere TV Player — Completely Rewritten for Samsung Smart TV (Tizen 5.5 / Chrome 56)
-(function() {
+(function () {
   'use strict';
 
   // ========== Declarations (Strict Mode Safe) ==========
@@ -12,7 +12,7 @@
     try {
       var u = JSON.parse(localStorage.getItem('lumiere_user') || localStorage.getItem('lumiere_active_profile') || 'null');
       if (u && u.id) uid = u.id;
-    } catch(e) {}
+    } catch (e) { }
     return uid ? 'u' + uid + '_' + baseKey : 'guest_' + baseKey;
   }
 
@@ -137,7 +137,7 @@
           continue;
         }
         var sMatch = folder.match(/(?:^|[\s._\-])(?:season|сезон|s)[\s._\-]*0?(\d{1,2})(?:[\s._\-]|$)/i) ||
-                     folder.match(/^0?(\d{1,2})\s*(?:-?й|-ый)?\s*(?:сезон|season)$/i);
+          folder.match(/^0?(\d{1,2})\s*(?:-?й|-ый)?\s*(?:сезон|season)$/i);
         if (sMatch) {
           season = parseInt(sMatch[1], 10);
           break;
@@ -287,28 +287,28 @@
     // 4. Normalize \r\n and \r to \n
     s = s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     // 5. Trim lines and remove multiple empty lines
-    var lines = s.split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+    var lines = s.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
     if (lines.length === 0) return '';
     // 6. Escape HTML on each line and join with real <br>
     return lines.map(escHtml).join('<br>');
   }
 
   // ========== Initialization (Called from tv.js openPlayer) ==========
-  window.initPlayer = function(params) {
+  window.initPlayer = function (params) {
     console.log('[Player] Initializing with params:', params);
 
     try {
       if (typeof tizen !== 'undefined' && tizen.tvinputdevice) {
-        try { tizen.tvinputdevice.unregisterKey('VolumeUp'); } catch(e1) {}
-        try { tizen.tvinputdevice.unregisterKey('VolumeDown'); } catch(e2) {}
-        try { tizen.tvinputdevice.unregisterKey('VolumeMute'); } catch(e3) {}
+        try { tizen.tvinputdevice.unregisterKey('VolumeUp'); } catch (e1) { }
+        try { tizen.tvinputdevice.unregisterKey('VolumeDown'); } catch (e2) { }
+        try { tizen.tvinputdevice.unregisterKey('VolumeMute'); } catch (e3) { }
 
         var pKeys = ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaFastForward', 'MediaRewind'];
         for (var pk = 0; pk < pKeys.length; pk++) {
-          try { tizen.tvinputdevice.registerKey(pKeys[pk]); } catch(ke) {}
+          try { tizen.tvinputdevice.registerKey(pKeys[pk]); } catch (ke) { }
         }
       }
-    } catch(te) {}
+    } catch (te) { }
 
     // Cache DOM elements
     $osd = document.getElementById('osd');
@@ -358,7 +358,7 @@
     seekHoldCount = 0;
 
     if (endTimeInterval) clearInterval(endTimeInterval);
-    endTimeInterval = setInterval(function() {
+    endTimeInterval = setInterval(function () {
       updateEndTimeUI();
     }, 5000);
 
@@ -428,7 +428,7 @@
     }
 
     if (movieId) {
-      try { localStorage.setItem('last_watched_id', String(movieId)); } catch(e) {}
+      try { localStorage.setItem('last_watched_id', String(movieId)); } catch (e) { }
     }
 
     torrentLink = params.link || params.magnet || '';
@@ -446,15 +446,15 @@
     if (mediaType === 'tv') {
       curSeason = 1;
       curEpisode = 1;
-      var sMatch = pTitle.match(/·\s*S([0-9]+)\s*E([0-9]+)/i) || 
-                   pTitle.match(/\bS([0-9]+)E([0-9]+)\b/i) || 
-                   pTitle.match(/\[([0-9]+)x([0-9]+)\]/i);
+      var sMatch = pTitle.match(/·\s*S([0-9]+)\s*E([0-9]+)/i) ||
+        pTitle.match(/\bS([0-9]+)E([0-9]+)\b/i) ||
+        pTitle.match(/\[([0-9]+)x([0-9]+)\]/i);
       if (sMatch) {
         curSeason = parseInt(sMatch[1], 10);
         curEpisode = parseInt(sMatch[2], 10);
       } else {
         var epNumMatch = pTitle.match(/(?:сери[яий]|эпизод|выпуск|ep\.?)\s*[:]?\s*(\d{1,3})/i) ||
-                         pTitle.match(/\b(\d{1,3})\s*(?:сери[яий]|эпизод|выпуск)\b/i);
+          pTitle.match(/\b(\d{1,3})\s*(?:сери[яий]|эпизод|выпуск)\b/i);
         if (epNumMatch) {
           curEpisode = parseInt(epNumMatch[1], 10);
         }
@@ -537,16 +537,16 @@
     var btnNextCancel = document.getElementById('btn-next-cancel');
 
     if (btnNextNow) {
-      btnNextNow.onclick = function() { playNextEpisode(); };
+      btnNextNow.onclick = function () { playNextEpisode(); };
     }
     if (btnNextCancel) {
-      btnNextCancel.onclick = function() { hideNextEpOverlay(true); };
+      btnNextCancel.onclick = function () { hideNextEpOverlay(true); };
     }
 
     currentSessionId = 'tv-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
     if (sessionHeartbeatTimer) { clearInterval(sessionHeartbeatTimer); }
     sendSessionHeartbeat();
-    sessionHeartbeatTimer = setInterval(function() {
+    sessionHeartbeatTimer = setInterval(function () {
       sendSessionHeartbeat();
       if (isPlaying) saveProgress();
     }, 3000);
@@ -566,19 +566,19 @@
         var xhrEp = new XMLHttpRequest();
         xhrEp.open('GET', fetchEpUrl, true);
         if (token) xhrEp.setRequestHeader('Authorization', 'Bearer ' + token);
-        xhrEp.onload = function() {
+        xhrEp.onload = function () {
           if (xhrEp.status === 200) {
             try {
               var sData = JSON.parse(xhrEp.responseText);
               if (sData && sData.episodes && Array.isArray(sData.episodes)) {
-                var found = sData.episodes.find(function(epItem) { return (epItem.episode || epItem.episode_number) === curEpisode; });
+                var found = sData.episodes.find(function (epItem) { return (epItem.episode || epItem.episode_number) === curEpisode; });
                 if (found && found.title && found.title !== ('Серия ' + curEpisode)) {
                   var fullTitle = (baseSeries || 'Сериал') + ' · S' + sStr + 'E' + eStr + ' · ' + found.title;
                   movieTitle = fullTitle;
                   if ($osdTitle) $osdTitle.textContent = fullTitle;
                 }
               }
-            } catch(eParse) {}
+            } catch (eParse) { }
           }
         };
         xhrEp.send();
@@ -587,13 +587,13 @@
 
     // Initialize Player Adapter
     if (player) {
-      try { player.stop(); } catch(pe) {}
+      try { player.stop(); } catch (pe) { }
       player = null;
     }
     if (typeof PlayerAdapter === 'function') {
       player = new PlayerAdapter('player');
 
-      player.on('loaded', function() {
+      player.on('loaded', function () {
         console.log('[Player] Stream loaded');
         isPlaying = true;
         showFlash('▶', 'Воспроизведение');
@@ -601,7 +601,7 @@
         showOsd(true);
       });
 
-      player.on('playing', function() {
+      player.on('playing', function () {
         isPlaying = true;
         updatePlayPauseButton();
         if (osdVisible && !popupOpen) {
@@ -609,12 +609,12 @@
         }
       });
 
-      player.on('paused', function() {
+      player.on('paused', function () {
         isPlaying = false;
         saveProgress();
       });
 
-      player.on('ended', function() {
+      player.on('ended', function () {
         isPlaying = false;
         saveProgress();
         if (nextFile) {
@@ -622,7 +622,7 @@
         }
       });
 
-      player.on('timeUpdate', function(data) {
+      player.on('timeUpdate', function (data) {
         if (isSeeking) return; // Ignore while user is actively seeking
         if (data && data.currentTime !== undefined) {
           // Suppress single-tick glitch dropping to 0 during active playback (> 10s)
@@ -654,7 +654,7 @@
         }
       });
 
-      player.on('durationChange', function(data) {
+      player.on('durationChange', function (data) {
         if (data && data.duration && data.duration > 60) {
           if (duration > 60) {
             if (Math.abs(data.duration - duration) <= 15) return;
@@ -669,25 +669,25 @@
         }
       });
 
-      player.on('bufferingStart', function() {
+      player.on('bufferingStart', function () {
         showFlash('⏳', 'Буферизация...');
       });
 
-      player.on('bufferingEnd', function() {
+      player.on('bufferingEnd', function () {
         if ($centerIndicator && $centerIndicatorText && $centerIndicatorText.textContent === 'Буферизация...') {
           hideFlash();
         }
       });
 
-      player.on('audioTracksChanged', function(data) {
+      player.on('audioTracksChanged', function (data) {
         console.log('[Player] Audio tracks available:', data.tracks ? data.tracks.length : 0);
       });
 
-      player.on('subtitleTracksChanged', function(data) {
+      player.on('subtitleTracksChanged', function (data) {
         console.log('[Player] Subtitle tracks available:', data.tracks ? data.tracks.length : 0);
       });
 
-      player.on('subtitleChange', function(data) {
+      player.on('subtitleChange', function (data) {
         if ($subtitleOverlay && currentSubtitleIdx >= 0) {
           var txt = (data && data.text ? String(data.text) : '').trim();
           var formatted = formatSubtitleText(txt);
@@ -699,32 +699,32 @@
         }
       });
 
-      player.on('error', function(err) {
+      player.on('error', function (err) {
         console.error('[Player] Error:', err);
         showFlash('⚠️', 'Ошибка видео');
       });
     }
 
     // Bind click handlers for top buttons
-    bindClick('btn-back', function() { goBack(); });
-    bindClick('btn-audio', function() { openAudioPopup(); });
-    bindClick('btn-cc', function() { openSubtitlePopup(); });
+    bindClick('btn-back', function () { goBack(); });
+    bindClick('btn-audio', function () { openAudioPopup(); });
+    bindClick('btn-cc', function () { openSubtitlePopup(); });
 
     // Bind click handlers for bottom transport buttons
-    bindClick('btn-restart', function() {
+    bindClick('btn-restart', function () {
       seekTo(0);
       showFlash('⏮', 'В начало');
     });
-    bindClick('btn-rewind', function() {
+    bindClick('btn-rewind', function () {
       seekBy(-30);
     });
-    bindClick('btn-play-pause', function() {
+    bindClick('btn-play-pause', function () {
       togglePlay();
     });
-    bindClick('btn-forward', function() {
+    bindClick('btn-forward', function () {
       seekBy(30);
     });
-    bindClick('btn-next', function() {
+    bindClick('btn-next', function () {
       if (nextFile) {
         playNextEpisode();
       } else if (duration > 0) {
@@ -735,7 +735,7 @@
 
     // Timeline click for mouse/pointer
     if ($timelineWrap) {
-      $timelineWrap.addEventListener('click', function(e) {
+      $timelineWrap.addEventListener('click', function (e) {
         if (!duration) return;
         var rect = $timelineWrap.getBoundingClientRect();
         var pct = (e.clientX - rect.left) / rect.width;
@@ -786,7 +786,7 @@
             resumeTarget = sTime;
           }
         }
-      } catch(ex) {}
+      } catch (ex) { }
     }
 
     var hasResumed = false;
@@ -813,7 +813,7 @@
 
     if (resumeTarget > 10 && !hasResumed) {
       console.log('[Player] Target resume position:', resumeTarget, 'seconds');
-      var executeResume = function() {
+      var executeResume = function () {
         if (hasResumed) return;
         var canSeek = false;
         if (player) {
@@ -821,7 +821,7 @@
             try {
               var avSt = (typeof webapis !== 'undefined' && webapis.avplay) ? webapis.avplay.getState() : '';
               if (avSt === 'PLAYING') canSeek = true;
-            } catch(e) {}
+            } catch (e) { }
           } else {
             canSeek = !!player._isPlaying;
           }
@@ -831,19 +831,19 @@
           if (resumeTimer) { clearInterval(resumeTimer); resumeTimer = null; }
           console.log('[Player] Safe resume playback at target:', resumeTarget);
           showFlash('⏳', 'Переход к ' + fmtTime(resumeTarget) + '...');
-          setTimeout(function() {
+          setTimeout(function () {
             seekTo(resumeTarget);
           }, 300);
         }
       };
 
       if (player) {
-        player.on('playing', function() {
+        player.on('playing', function () {
           if (!hasResumed) {
             setTimeout(executeResume, 800);
           }
         });
-        player.on('timeUpdate', function(data) {
+        player.on('timeUpdate', function (data) {
           if (!hasResumed && data && data.currentTime > 0.5) {
             executeResume();
           }
@@ -851,7 +851,7 @@
       }
 
       var resumeAttempts = 0;
-      resumeTimer = setInterval(function() {
+      resumeTimer = setInterval(function () {
         resumeAttempts++;
         if (hasResumed || resumeAttempts > 30) {
           if (resumeTimer) { clearInterval(resumeTimer); resumeTimer = null; }
@@ -868,7 +868,7 @@
     try {
       window.focus();
       if (document.body) document.body.focus();
-    } catch(fe) {}
+    } catch (fe) { }
 
     console.log('[Player] Player ready. Remote controls active.');
   };
@@ -891,19 +891,19 @@
     if (!player) return;
     var activePlaying = (typeof player.isPlaying === 'function') ? player.isPlaying() : isPlaying;
     if (activePlaying) {
-      try { player.pause(); } catch(e) { console.error('[Player] pause error:', e); }
+      try { player.pause(); } catch (e) { console.error('[Player] pause error:', e); }
       isPlaying = false;
       showFlash('❚❚', 'Пауза');
       showOsd(false); // keep OSD visible while paused
       updatePlayPauseButton();
-      try { sendSessionHeartbeat(); } catch(he) {}
+      try { sendSessionHeartbeat(); } catch (he) { }
     } else {
-      try { player.resume(); } catch(e) { console.error('[Player] resume error:', e); }
+      try { player.resume(); } catch (e) { console.error('[Player] resume error:', e); }
       isPlaying = true;
       showFlash('▶', 'Воспроизведение');
       showOsd(true); // auto-hide OSD
       updatePlayPauseButton();
-      try { sendSessionHeartbeat(); } catch(he) {}
+      try { sendSessionHeartbeat(); } catch (he) { }
     }
   }
 
@@ -942,14 +942,14 @@
     if (seekFinishDelayTimer) { clearTimeout(seekFinishDelayTimer); seekFinishDelayTimer = null; }
     var myGen = ++seekGen;
 
-    seekDebounceTimer = setTimeout(function() {
+    seekDebounceTimer = setTimeout(function () {
       if (myGen !== seekGen) return;
       var executeTarget = pendingSeekTarget;
       var curDelta = accumulatedDelta;
       console.log('[Player] Executing debounced seek to', executeTarget, 's, accumulated delta:', curDelta);
 
       if (seekSafetyTimer) clearTimeout(seekSafetyTimer);
-      seekSafetyTimer = setTimeout(function() {
+      seekSafetyTimer = setTimeout(function () {
         if (myGen !== seekGen) return;
         console.warn('[Player] Debounced seek safety timeout triggered, clearing isSeeking');
         isSeeking = false;
@@ -958,7 +958,7 @@
         seekBaseTime = 0;
       }, 6000);
 
-      var onSeekFinished = function() {
+      var onSeekFinished = function () {
         if (myGen !== seekGen) return;
         if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
         isSeeking = false;
@@ -985,7 +985,7 @@
     isSeeking = true;
     updateTimelineUI(target);
 
-    seekSafetyTimer = setTimeout(function() {
+    seekSafetyTimer = setTimeout(function () {
       if (myGen !== seekGen) return;
       isSeeking = false;
       justSeeked = true;
@@ -993,7 +993,7 @@
       seekBaseTime = 0;
     }, 6000);
 
-    var onDone = function() {
+    var onDone = function () {
       if (myGen !== seekGen) return;
       if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
       isSeeking = false;
@@ -1033,7 +1033,7 @@
             curE = parseInt(ltObj.episode, 10);
             sMatch = true;
           }
-        } catch(ex) {}
+        } catch (ex) { }
       }
       if (mediaType === 'tv' && (sMatch || curSeason)) {
         var nextE = curE + 1;
@@ -1059,15 +1059,15 @@
       var ovHtml = document.createElement('div');
       ovHtml.id = 'next-ep-overlay';
       ovHtml.className = 'next-ep-overlay';
-      ovHtml.innerHTML = 
+      ovHtml.innerHTML =
         '<div class="next-ep-card">' +
-          '<div class="next-ep-badge">СЛЕДУЮЩАЯ СЕРИЯ ЧЕРЕЗ</div>' +
-          '<div id="next-ep-countdown" class="next-ep-timer">30</div>' +
-          '<div id="next-ep-title" class="next-ep-name">' + (nextFile.name || 'Следующая серия') + '</div>' +
-          '<div class="next-ep-actions">' +
-            '<button id="btn-next-now" class="next-ep-btn primary" tabindex="0">\u25b6 Включить сейчас (OK)</button>' +
-            '<button id="btn-next-cancel" class="next-ep-btn secondary" tabindex="0">\u2715 Отмена</button>' +
-          '</div>' +
+        '<div class="next-ep-badge">СЛЕДУЮЩАЯ СЕРИЯ ЧЕРЕЗ</div>' +
+        '<div id="next-ep-countdown" class="next-ep-timer">30</div>' +
+        '<div id="next-ep-title" class="next-ep-name">Следующая серия</div>' +
+        '<div class="next-ep-actions">' +
+        '<button id="btn-next-now" class="next-ep-btn primary" tabindex="0">\u25b6 Включить сейчас (OK)</button>' +
+        '<button id="btn-next-cancel" class="next-ep-btn secondary" tabindex="0">\u2715 Отмена</button>' +
+        '</div>' +
         '</div>';
       var pl = document.getElementById('player') || document.body;
       pl.appendChild(ovHtml);
@@ -1087,7 +1087,7 @@
     if ($timer) $timer.textContent = String(remaining);
 
     if (nextEpInterval) clearInterval(nextEpInterval);
-    nextEpInterval = setInterval(function() {
+    nextEpInterval = setInterval(function () {
       remaining--;
       if ($timer) $timer.textContent = String(Math.max(0, remaining));
       if (remaining <= 0) {
@@ -1153,7 +1153,7 @@
         pData[movieId].time = 0;
       }
       localStorage.setItem(pKey, JSON.stringify(pData));
-    } catch(e) {}
+    } catch (e) { }
 
     // 1. If current torrent already has the next file, play it!
     if (!nextFile.isDynamic && torrentLink && nextFile.id !== undefined) {
@@ -1260,7 +1260,7 @@
     $centerIndicator.classList.add('show');
 
     if (centerFlashTimer) clearTimeout(centerFlashTimer);
-    centerFlashTimer = setTimeout(function() {
+    centerFlashTimer = setTimeout(function () {
       hideFlash();
     }, 1200);
   }
@@ -1281,7 +1281,7 @@
 
     if (autoHide && !popupOpen) {
       var timeoutMs = (timelineFocused || bottomControlsFocused || topMenuFocused) ? 6000 : 3500;
-      osdTimer = setTimeout(function() {
+      osdTimer = setTimeout(function () {
         if (!popupOpen) {
           clearAllFocus();
           hideOsd();
@@ -1318,7 +1318,7 @@
       if (document.activeElement && document.activeElement !== document.body) {
         document.activeElement.blur();
       }
-    } catch(ae) {}
+    } catch (ae) { }
   }
 
   // ========== Top Action Buttons Focus ==========
@@ -1342,7 +1342,7 @@
     for (var i = 0; i < topBtns.length; i++) {
       if (topBtns[i]) {
         topBtns[i].classList.remove('focused');
-        try { topBtns[i].blur(); } catch(e) {}
+        try { topBtns[i].blur(); } catch (e) { }
       }
     }
   }
@@ -1355,7 +1355,7 @@
     var btn = topBtns[topBtnIndex];
     if (btn) {
       btn.classList.add('focused');
-      try { btn.focus(); } catch(e) {}
+      try { btn.focus(); } catch (e) { }
     }
   }
 
@@ -1374,7 +1374,7 @@
     timelineFocused = false;
     if ($timelineWrap) {
       $timelineWrap.classList.remove('focused');
-      try { $timelineWrap.blur(); } catch(e) {}
+      try { $timelineWrap.blur(); } catch (e) { }
     }
     if ($timelineRow) $timelineRow.classList.remove('focused');
   }
@@ -1382,7 +1382,7 @@
   function updateTimelineFocus() {
     if ($timelineWrap) {
       $timelineWrap.classList.add('focused');
-      try { $timelineWrap.focus(); } catch(e) {}
+      try { $timelineWrap.focus(); } catch (e) { }
     }
     if ($timelineRow) {
       $timelineRow.classList.add('focused');
@@ -1442,7 +1442,7 @@
     for (var i = 0; i < bottomBtns.length; i++) {
       if (bottomBtns[i]) {
         bottomBtns[i].classList.remove('focused');
-        try { bottomBtns[i].blur(); } catch(e) {}
+        try { bottomBtns[i].blur(); } catch (e) { }
       }
     }
   }
@@ -1455,7 +1455,7 @@
     var btn = bottomBtns[bottomBtnIndex];
     if (btn) {
       btn.classList.add('focused');
-      try { btn.focus(); } catch(e) {}
+      try { btn.focus(); } catch (e) { }
     }
   }
 
@@ -1572,7 +1572,7 @@
     xhr.timeout = 10000;
     var token = localStorage.getItem(TOKEN_KEY);
     if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    xhr.onload = function() {
+    xhr.onload = function () {
       if (xhr.status === 200) {
         subtitleCues = parseVtt(xhr.responseText);
       }
@@ -1689,7 +1689,7 @@
         if (bw && !isNaN(Number(bw)) && Number(bw) > 0) {
           speedMbps = (Number(bw) / 1000000);
         }
-      } catch(e) {}
+      } catch (e) { }
 
       try {
         var sInfo = webapis.avplay.getCurrentStreamInfo();
@@ -1710,7 +1710,7 @@
             }
           }
         }
-      } catch(e) {}
+      } catch (e) { }
     }
 
     // 2. Try HLS.js bandwidth
@@ -1741,7 +1741,7 @@
       try {
         var end = player._videoEl.buffered.end(player._videoEl.buffered.length - 1);
         bufSec = Math.max(0, end - player._videoEl.currentTime);
-      } catch(be) {}
+      } catch (be) { }
     }
     if (bufferEl) {
       if (bufSec > 0) {
@@ -1767,7 +1767,7 @@
     xhr.timeout = 4000;
     var token = localStorage.getItem(TOKEN_KEY);
     if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    xhr.onload = function() {
+    xhr.onload = function () {
       if (xhr.status === 200) {
         try {
           var list = JSON.parse(xhr.responseText);
@@ -1778,7 +1778,7 @@
               break;
             }
           }
-        } catch(e) {}
+        } catch (e) { }
       }
     };
     xhr.send('{}');
@@ -1805,7 +1805,7 @@
               }
             }
           }
-        } catch(e) {}
+        } catch (e) { }
       }
       if (!res && movieTitle) {
         if (/4k|2160p|uhd/i.test(movieTitle)) res = '4K UHD';
@@ -1892,7 +1892,7 @@
       xhrDl.timeout = 10000;
       var tok = localStorage.getItem(TOKEN_KEY);
       if (tok) xhrDl.setRequestHeader('Authorization', 'Bearer ' + tok);
-      xhrDl.onload = function() {
+      xhrDl.onload = function () {
         if (xhrDl.status === 200) {
           try {
             var dInfo = JSON.parse(xhrDl.responseText);
@@ -1909,7 +1909,7 @@
             if (dInfo && dInfo.subtitleTracks && dInfo.subtitleTracks.length > 0 && player) {
               player.subtitleTracks = dInfo.subtitleTracks;
             }
-          } catch(e) {}
+          } catch (e) { }
         }
       };
       xhrDl.send();
@@ -1927,7 +1927,7 @@
     xhr.timeout = 35000;
     var token = localStorage.getItem(TOKEN_KEY);
     if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    var applyFallbackDuration = function() {
+    var applyFallbackDuration = function () {
       if (duration <= 0) {
         if (Number(movieId) === 1408) {
           duration = 2640;
@@ -1945,14 +1945,14 @@
         }
       }
     };
-    xhr.ontimeout = function() {
+    xhr.ontimeout = function () {
       console.warn('[Player] Torrent duration fetch timed out after 35s, applying fallback');
       applyFallbackDuration();
     };
-    xhr.onerror = function() {
+    xhr.onerror = function () {
       applyFallbackDuration();
     };
-    xhr.onload = function() {
+    xhr.onload = function () {
       if (xhr.status === 200) {
         try {
           var data = JSON.parse(xhr.responseText);
@@ -1966,7 +1966,7 @@
           } else {
             applyFallbackDuration();
           }
-        } catch(e) {
+        } catch (e) {
           applyFallbackDuration();
         }
       } else {
@@ -1990,7 +1990,7 @@
     xhr.timeout = 10000;
     var token = localStorage.getItem(TOKEN_KEY);
     if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    xhr.onload = function() {
+    xhr.onload = function () {
       if (xhr.status === 200) {
         try {
           var data = JSON.parse(xhr.responseText);
@@ -2023,7 +2023,7 @@
               player.subtitleTracks = data.subtitleTracks;
             }
           }
-        } catch(e) {}
+        } catch (e) { }
       }
     };
     xhr.send();
@@ -2070,13 +2070,13 @@
         time: effectiveTime,
         duration: Math.round(duration || (pos[saveId] && pos[saveId].duration) || 0),
         timestamp: now,
-        title: { 
-          name: cleanMovieTitleStr, 
-          poster: savePoster, 
-          id: saveId, 
-          type: mediaType, 
-          season: mediaType === 'tv' ? sNum : undefined, 
-          episode: mediaType === 'tv' ? eNum : undefined 
+        title: {
+          name: cleanMovieTitleStr,
+          poster: savePoster,
+          id: saveId,
+          type: mediaType,
+          season: mediaType === 'tv' ? sNum : undefined,
+          episode: mediaType === 'tv' ? eNum : undefined
         }
       };
       localStorage.setItem(posKey, JSON.stringify(pos));
@@ -2099,7 +2099,7 @@
         }
         if (torrentFileIndex >= 0) lastT[saveId].fileIndex = torrentFileIndex;
         if (torrentFiles && torrentFiles.length > 0) {
-          var curTf = torrentFiles.find(function(f) { return f.id === torrentFileIndex; });
+          var curTf = torrentFiles.find(function (f) { return f.id === torrentFileIndex; });
           if (curTf && curTf.name) lastT[saveId].fileName = curTf.name;
         }
         localStorage.setItem(ltKey, JSON.stringify(lastT));
@@ -2112,9 +2112,9 @@
             localStorage.removeItem(getUserStorageKey('last_episode_' + saveId));
             localStorage.removeItem('last_season_' + saveId);
             localStorage.removeItem('last_episode_' + saveId);
-          } catch(re) {}
+          } catch (re) { }
         }
-      } catch(ltErr) {}
+      } catch (ltErr) { }
 
       // Check if episode watched (>= 85% or within 60s of end)
       if (mediaType === 'tv' && sNum && eNum && duration > 60) {
@@ -2128,7 +2128,7 @@
               wList.push(epTag);
               localStorage.setItem(wKey, JSON.stringify(wList));
             }
-          } catch(we) {}
+          } catch (we) { }
         }
       }
 
@@ -2154,23 +2154,26 @@
           };
           var progressUrl = serverBase + '/api/sync/progress' + (token ? ('?token=' + encodeURIComponent(token)) : '');
 
+          var beaconSent = false;
           if (isSync && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
             try {
               var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-              navigator.sendBeacon(progressUrl, blob);
-            } catch(be) {}
+              beaconSent = navigator.sendBeacon(progressUrl, blob);
+            } catch (be) { }
           }
 
-          var hXhr = new XMLHttpRequest();
-          hXhr.open('POST', progressUrl, !isSync);
-          hXhr.setRequestHeader('Content-Type', 'application/json');
-          if (token) hXhr.setRequestHeader('Authorization', 'Bearer ' + token);
-          try {
-            hXhr.send(JSON.stringify(payload));
-          } catch(seErr) {}
+          if (!beaconSent) {
+            var hXhr = new XMLHttpRequest();
+            hXhr.open('POST', progressUrl, !isSync);
+            hXhr.setRequestHeader('Content-Type', 'application/json');
+            if (token) hXhr.setRequestHeader('Authorization', 'Bearer ' + token);
+            try {
+              hXhr.send(JSON.stringify(payload));
+            } catch (seErr) { }
+          }
         }
       }
-    } catch(e) {}
+    } catch (e) { }
   }
 
   function sendSessionHeartbeat() {
@@ -2186,7 +2189,7 @@
     if (token) {
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
     }
-    xhr.onload = function() {
+    xhr.onload = function () {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           var res = JSON.parse(xhr.responseText);
@@ -2228,12 +2231,12 @@
               }
             }
           }
-        } catch(e) {}
+        } catch (e) { }
       } else {
         console.warn('[Player] Heartbeat non-200 status:', xhr.status);
       }
     };
-    xhr.onerror = function(err) {
+    xhr.onerror = function (err) {
       console.warn('[Player] Heartbeat network error:', err);
     };
     xhr.send(JSON.stringify({
@@ -2270,17 +2273,17 @@
 
   function goBack() {
     console.log('[Player] Exiting player...');
-    try { saveProgress(true); } catch(e1) {}
-    try { destroyPlayer(); } catch(e2) { console.error('[Player] destroyPlayer error:', e2); }
+    try { saveProgress(true); } catch (e1) { }
+    try { destroyPlayer(); } catch (e2) { console.error('[Player] destroyPlayer error:', e2); }
     try {
       var exitNow = Date.now();
       if (typeof window !== 'undefined') window.lastBackTimestamp = exitNow;
       if (typeof state !== 'undefined' && state) state._justClosedPlayer = exitNow;
-    } catch(te) {}
+    } catch (te) { }
     if (typeof window.closePlayer === 'function') {
       try {
         window.closePlayer();
-      } catch(e3) {
+      } catch (e3) {
         console.error('[Player] window.closePlayer error:', e3);
       }
     }
@@ -2296,7 +2299,7 @@
           stopXhr.open('POST', API + '/api/torrents/hls/stop', true);
           stopXhr.setRequestHeader('Content-Type', 'application/json');
           stopXhr.send(JSON.stringify({ link: streamUrl }));
-        } catch(e) {}
+        } catch (e) { }
       }
       if (bufferTimer) { clearInterval(bufferTimer); bufferTimer = null; }
       if (iptvStatsTimer) { clearInterval(iptvStatsTimer); iptvStatsTimer = null; }
@@ -2324,13 +2327,13 @@
       seekBaseTime = 0;
 
       if (player) {
-        try { player.stop(); } catch(e) {}
+        try { player.stop(); } catch (e) { }
         player = null;
       }
 
       if (typeof webapis !== 'undefined' && webapis.avplay) {
-        try { webapis.avplay.stop(); } catch(e) {}
-        try { webapis.avplay.close(); } catch(e) {}
+        try { webapis.avplay.stop(); } catch (e) { }
+        try { webapis.avplay.close(); } catch (e) { }
       }
 
       isPlaying = false;
@@ -2345,7 +2348,7 @@
       if ($thumb) $thumb.style.left = '0%';
       if ($timeCurrent) $timeCurrent.textContent = '00:00';
       if ($timeTotal) $timeTotal.textContent = '--:--';
-    } catch(err) {
+    } catch (err) {
       console.error('[Player] destroyPlayer caught error:', err);
     }
   }
@@ -2354,7 +2357,7 @@
   window.updateIptvStatsUI = updateIptvStatsUI;
 
   // ========== Single Master Key Handler (Delegated from tv.js) ==========
-  window.handlePlayerKey = function(code, key, e) {
+  window.handlePlayerKey = function (code, key, e) {
     try {
       // 0. Next Episode Autoplay Overlay navigation
       if (nextEpOverlayVisible) {
@@ -2369,7 +2372,7 @@
           return;
         }
         if (code === 13 || code === 29443 || code === 65385 || code === 65376 ||
-            key === 'Enter' || key === 'Select' || key === 'Ok' || key === 'OK') {
+          key === 'Enter' || key === 'Select' || key === 'Ok' || key === 'OK') {
           if (nextEpBtnIndex === 0) {
             playNextEpisode();
           } else {
@@ -2437,7 +2440,7 @@
       var isUp = (code === 38 || key === 'ArrowUp' || key === 'Up');
       var isDown = (code === 40 || key === 'ArrowDown' || key === 'Down');
       var isEnter = (code === 13 || code === 29443 || code === 65385 || code === 65376 ||
-                     key === 'Enter' || key === 'Select' || key === 'Ok' || key === 'OK');
+        key === 'Enter' || key === 'Select' || key === 'Ok' || key === 'OK');
 
       // --- When Track Popup Is Open (Audio / Subtitles) ---
       if (popupOpen) {
@@ -2618,13 +2621,13 @@
         return;
       }
 
-    } catch(err) {
+    } catch (err) {
       console.error('[Player] handlePlayerKey exception:', err);
     }
   };
 
   // Legacy fallback for tv.js
-  window.handlePlayerBackKey = function() {
+  window.handlePlayerBackKey = function () {
     window.handlePlayerKey(10009, 'Escape', null);
   };
 

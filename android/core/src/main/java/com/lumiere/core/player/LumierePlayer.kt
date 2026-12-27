@@ -187,8 +187,12 @@ class LumierePlayer(
     val subtitleTracks: StateFlow<List<TrackInfo>> = _subtitleTracks.asStateFlow()
 
     private var progressJob: Job? = null
+    private var retryJob: Job? = null
+    private var autoRetryCount: Int = 0
     private var pendingInitialSeekMs: Long = 0L
     private var fallbackDurationMs: Long = 0L
+    private var isCurrentStreamLive: Boolean = false
+    private var liveRetryCount: Int = 0
 
     fun setFallbackDuration(durationMs: Long) {
         fallbackDurationMs = durationMs
@@ -220,8 +224,6 @@ class LumierePlayer(
         }
 
         exoPlayer.addListener(object : Player.Listener {
-            private var autoRetryCount = 0
-
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isPlaying.value = isPlaying
             }
@@ -230,6 +232,7 @@ class LumierePlayer(
                 _playbackState.value = state
                 if (state == Player.STATE_READY) {
                     autoRetryCount = 0
+                    liveRetryCount = 0
                     val realDur = exoPlayer.duration
                     if (realDur > 1000L) {
                         _durationMs.value = realDur
@@ -265,8 +268,9 @@ class LumierePlayer(
                 android.util.Log.e("LumierePlayer", "ExoPlayer onPlayerError: ${error.errorCodeName} (${error.errorCode})", error)
                 val isLiveBehind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
                 val isHttp404 = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode == 404
-                if (isLiveBehind || isHttp404) {
-                    android.util.Log.w("LumierePlayer", "Live stream segment 404 or behind live window, seeking to live default position...")
+                if (isCurrentStreamLive && (isLiveBehind || isHttp404) && liveRetryCount < 3) {
+                    liveRetryCount++
+                    android.util.Log.w("LumierePlayer", "Live stream segment 404 or behind live window (retry $liveRetryCount/3), seeking to live default position...")
                     try {
                         exoPlayer.seekToDefaultPosition()
                         exoPlayer.prepare()
@@ -281,7 +285,8 @@ class LumierePlayer(
                 if (currentPos > 0L && autoRetryCount < 3) {
                     autoRetryCount++
                     android.util.Log.w("LumierePlayer", "Auto-recovering from playback error at $currentPos ms (attempt $autoRetryCount/3)...")
-                    scope.launch {
+                    retryJob?.cancel()
+                    retryJob = scope.launch {
                         delay(600L)
                         try {
                             exoPlayer.seekTo(currentPos)
@@ -327,14 +332,17 @@ class LumierePlayer(
         isLive: Boolean = false,
         expectedDurationMs: Long = 0L
     ) {
-        if (expectedDurationMs > 0L) {
-            fallbackDurationMs = expectedDurationMs
-            if (_durationMs.value <= 0L) {
-                _durationMs.value = expectedDurationMs
-            }
+        retryJob?.cancel()
+        retryJob = null
+        autoRetryCount = 0
+        fallbackDurationMs = if (expectedDurationMs > 0L) expectedDurationMs else 0L
+        if (expectedDurationMs > 0L && _durationMs.value <= 0L) {
+            _durationMs.value = expectedDurationMs
         }
         val uri = Uri.parse(streamUrl)
         val shouldConfigureLive = isLive
+        isCurrentStreamLive = isLive
+        liveRetryCount = 0
         val mediaItem = MediaItem.Builder()
 
             .setUri(uri)
@@ -390,6 +398,9 @@ class LumierePlayer(
     }
 
     fun stop() {
+        retryJob?.cancel()
+        retryJob = null
+        autoRetryCount = 0
         pendingInitialSeekMs = 0L
         fallbackDurationMs = 0L
         try {
@@ -462,9 +473,29 @@ class LumierePlayer(
     }
 
     fun selectAudioTrack(index: Int) {
-        trackSelector.parameters = trackSelector.buildUponParameters()
-            .setPreferredAudioLanguage(_audioTracks.value.getOrNull(index)?.language)
-            .build()
+        val target = _audioTracks.value.getOrNull(index) ?: return
+        val builder = trackSelector.buildUponParameters()
+        var currentIndex = 0
+        var foundOverride = false
+        for (group in exoPlayer.currentTracks.groups) {
+            if (group.type == C.TRACK_TYPE_AUDIO) {
+                for (i in 0 until group.length) {
+                    if (currentIndex == index) {
+                        builder.setOverrideForType(
+                            androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i)
+                        )
+                        foundOverride = true
+                        break
+                    }
+                    currentIndex++
+                }
+            }
+            if (foundOverride) break
+        }
+        if (!foundOverride && target.language != null) {
+            builder.setPreferredAudioLanguage(target.language)
+        }
+        trackSelector.parameters = builder.build()
     }
 
     private var subtitlesExplicitlyEnabled: Boolean = false
@@ -484,18 +515,18 @@ class LumierePlayer(
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
 
             var foundOverride = false
+            var currentIndex = 0
             for (group in exoPlayer.currentTracks.groups) {
                 if (group.type == C.TRACK_TYPE_TEXT) {
                     for (i in 0 until group.length) {
-                        val format = group.getTrackFormat(i)
-                        val label = format.label ?: format.language ?: "Дорожка ${i + 1}"
-                        if (target != null && (format.id == target.id || label == target.name)) {
+                        if (currentIndex == index) {
                             builder.setOverrideForType(
                                 androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i)
                             )
                             foundOverride = true
                             break
                         }
+                        currentIndex++
                     }
                 }
                 if (foundOverride) break
