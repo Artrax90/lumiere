@@ -62,6 +62,9 @@
   var accumulatedDelta = 0;
   var seekBaseTime = 0;
   var seekDebounceTimer = null;
+  var seekSafetyTimer = null;
+  var seekFinishDelayTimer = null;
+  var seekGen = 0;
   var iptvStatsTimer = null;
   var resumeTimer = null;
   var endTimeInterval = null;
@@ -406,10 +409,14 @@
     blurTimeline();
     popupOpen = false;
     isSeeking = false;
+    justSeeked = false;
     pendingSeekTarget = 0;
     accumulatedDelta = 0;
     seekBaseTime = 0;
+    seekGen++;
     if (seekDebounceTimer) { clearTimeout(seekDebounceTimer); seekDebounceTimer = null; }
+    if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+    if (seekFinishDelayTimer) { clearTimeout(seekFinishDelayTimer); seekFinishDelayTimer = null; }
     if (resumeTimer) { clearInterval(resumeTimer); resumeTimer = null; }
     if (nextEpInterval) { clearInterval(nextEpInterval); nextEpInterval = null; }
     nextEpOverlayVisible = false;
@@ -579,6 +586,10 @@
     }
 
     // Initialize Player Adapter
+    if (player) {
+      try { player.stop(); } catch(pe) {}
+      player = null;
+    }
     if (typeof PlayerAdapter === 'function') {
       player = new PlayerAdapter('player');
 
@@ -620,6 +631,17 @@
           }
           if (justSeeked) {
             justSeeked = false;
+            currentTime = data.currentTime;
+            updateTimelineUI();
+            updateSubtitleDisplay();
+            return;
+          }
+          if (currentTime > 0) {
+            // Strictly monotonic during normal forward playback:
+            // Prevents scrubber jumping back and forth during PTS jitter or end-of-episode!
+            if (data.currentTime < currentTime) {
+              return;
+            }
           }
           currentTime = data.currentTime;
           updateTimelineUI();
@@ -915,38 +937,37 @@
     showFlash(arrow, sign + accumulatedDelta + ' сек' + speedText + ' (' + fmtTime(pendingSeekTarget) + ')');
     showOsd(true);
 
-    if (seekDebounceTimer) clearTimeout(seekDebounceTimer);
+    if (seekDebounceTimer) { clearTimeout(seekDebounceTimer); seekDebounceTimer = null; }
+    if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+    if (seekFinishDelayTimer) { clearTimeout(seekFinishDelayTimer); seekFinishDelayTimer = null; }
+    var myGen = ++seekGen;
+
     seekDebounceTimer = setTimeout(function() {
+      if (myGen !== seekGen) return;
       var executeTarget = pendingSeekTarget;
       var curDelta = accumulatedDelta;
       console.log('[Player] Executing debounced seek to', executeTarget, 's, accumulated delta:', curDelta);
 
-      var seekDoneTimer = setTimeout(function() {
+      if (seekSafetyTimer) clearTimeout(seekSafetyTimer);
+      seekSafetyTimer = setTimeout(function() {
+        if (myGen !== seekGen) return;
         console.warn('[Player] Debounced seek safety timeout triggered, clearing isSeeking');
         isSeeking = false;
         justSeeked = true;
         accumulatedDelta = 0;
         seekBaseTime = 0;
-      }, 4000);
+      }, 6000);
 
       var onSeekFinished = function() {
-        clearTimeout(seekDoneTimer);
-        setTimeout(function() {
-          isSeeking = false;
-          justSeeked = true;
-          accumulatedDelta = 0;
-          seekBaseTime = 0;
-        }, 150);
+        if (myGen !== seekGen) return;
+        if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+        isSeeking = false;
+        justSeeked = true;
+        accumulatedDelta = 0;
+        seekBaseTime = 0;
       };
 
-      if (typeof player.seek === 'function' && curDelta !== 0 && (typeof player._currentUrl !== 'string' || player._currentUrl.indexOf('/api/torrents/hls') === -1)) {
-        player.seek(curDelta, onSeekFinished, function(err) {
-          console.warn('[Player] player.seek error, falling back to seekTo:', err);
-          player.seekTo(executeTarget, onSeekFinished, onSeekFinished);
-        });
-      } else {
-        player.seekTo(executeTarget, onSeekFinished, onSeekFinished);
-      }
+      player.seekTo(executeTarget, onSeekFinished, onSeekFinished);
     }, 500);
   }
 
@@ -954,33 +975,34 @@
     if (!player) return;
     if (target < 1.5) target = 1.5;
     if (duration > 0 && target > duration - 2) target = Math.max(1.5, duration - 2);
+    if (seekDebounceTimer) { clearTimeout(seekDebounceTimer); seekDebounceTimer = null; }
+    if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+    if (seekFinishDelayTimer) { clearTimeout(seekFinishDelayTimer); seekFinishDelayTimer = null; }
+    var myGen = ++seekGen;
+
     currentTime = target;
     pendingSeekTarget = target;
     isSeeking = true;
     updateTimelineUI(target);
-    var seekDoneTimer = setTimeout(function() {
+
+    seekSafetyTimer = setTimeout(function() {
+      if (myGen !== seekGen) return;
       isSeeking = false;
       justSeeked = true;
       accumulatedDelta = 0;
       seekBaseTime = 0;
-    }, 4000);
-    player.seekTo(target, function() {
-      clearTimeout(seekDoneTimer);
-      setTimeout(function() {
-        isSeeking = false;
-        justSeeked = true;
-        accumulatedDelta = 0;
-        seekBaseTime = 0;
-      }, 150);
-    }, function() {
-      clearTimeout(seekDoneTimer);
-      setTimeout(function() {
-        isSeeking = false;
-        justSeeked = true;
-        accumulatedDelta = 0;
-        seekBaseTime = 0;
-      }, 150);
-    });
+    }, 6000);
+
+    var onDone = function() {
+      if (myGen !== seekGen) return;
+      if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+      isSeeking = false;
+      justSeeked = true;
+      accumulatedDelta = 0;
+      seekBaseTime = 0;
+    };
+
+    player.seekTo(target, onDone, onDone);
     showOsd(true);
   }
 
@@ -2268,12 +2290,12 @@
   function destroyPlayer() {
     try {
       stopSession();
-      if (currentStreamUrl && currentStreamUrl.indexOf('/api/torrents/') !== -1) {
+      if (streamUrl && streamUrl.indexOf('/api/torrents/') !== -1) {
         try {
           var stopXhr = new XMLHttpRequest();
           stopXhr.open('POST', API + '/api/torrents/hls/stop', true);
           stopXhr.setRequestHeader('Content-Type', 'application/json');
-          stopXhr.send(JSON.stringify({ link: currentStreamUrl }));
+          stopXhr.send(JSON.stringify({ link: streamUrl }));
         } catch(e) {}
       }
       if (bufferTimer) { clearInterval(bufferTimer); bufferTimer = null; }
@@ -2282,6 +2304,9 @@
       if (osdTimer) { clearTimeout(osdTimer); osdTimer = null; }
       if (centerFlashTimer) { clearTimeout(centerFlashTimer); centerFlashTimer = null; }
       if (seekDebounceTimer) { clearTimeout(seekDebounceTimer); seekDebounceTimer = null; }
+      if (seekSafetyTimer) { clearTimeout(seekSafetyTimer); seekSafetyTimer = null; }
+      if (seekFinishDelayTimer) { clearTimeout(seekFinishDelayTimer); seekFinishDelayTimer = null; }
+      seekGen++;
       if (nextEpInterval) { clearInterval(nextEpInterval); nextEpInterval = null; }
       if (endTimeInterval) { clearInterval(endTimeInterval); endTimeInterval = null; }
       if ($endTimeBadge) $endTimeBadge.style.display = 'none';

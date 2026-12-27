@@ -4,8 +4,8 @@
 <SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"></SignatureMethod>
 <Reference URI="Lumiere_v2.wgt">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>e+EZ0RLkp16OO43wCiNg8nyVWH8EjL807CBM8J4WlgDKAKJRBAHhnhpKQW1SPA9Q81SQ2JFejNNE
-qsN/Ib5KrA==</DigestValue>
+<DigestValue>Q+NFgQ4M+ko+Dx7vIiDtuH1aTyQM1XHtqlmCwjDgELmZVbC9WqlZmU1mHujvJVSAzG2CcsrSUVAC
+ucGl33S0MA==</DigestValue>
 </Reference>
 <Reference URI="config.xml">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
@@ -24,13 +24,13 @@ PlmFTDcPXg==</DigestValue>
 </Reference>
 <Reference URI="index.html">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>EX46g9cmMLXWIAY3EI1BEKOty21ltiSHTeGDTXZE83mtqQyeqMPQikaM0M3Y3SSYjLlukxsR0RRM
-AdiMXGBffA==</DigestValue>
+<DigestValue>ZUJCp8/eAK1p7OVOQZsbKUS4uMbZ2TskvCIj9/ZnIi++e0V4tl6Cz94nN3RWatsDp3ePMi3G3aqf
++J73tzbvMQ==</DigestValue>
 </Reference>
 <Reference URI="player-adapter.js">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>+tGgghI0d0lDD6HLUsC7dV0dnpn1s5ldnA+oP4sEP7ZWhkDGCMwi/1XVbqvEOmaxfvZv2kdHhJKO
-u/2XHXc2/w==</DigestValue>
+<DigestValue>VWFtTdKsguAJ9i4WJvTuD82vGACvUjg/n+X+9/BxEZlfT1SI3MBujRj65QICIDUeP6uj9bysAQBm
+Itq22jqltQ==</DigestValue>
 </Reference>
 <Reference URI="player.css">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
@@ -44,18 +44,18 @@ PgPrSQe4Ow==</DigestValue>
 </Reference>
 <Reference URI="player.js">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>tulcdRD2VCaUsryr2hNQ4JKJJXXj4z9nWEKPV54lTM8CsB9jE8K4COlYCtkMWdt0WNJiT1Nxwrwf
-rA2i6847/Q==</DigestValue>
+<DigestValue>r6EK5t2Tkp4t2V5TJn7jcu4srk/cVjEkqXhReAfnafUI9vGUAjrl2/mmGhrLN912+9PIPtx5317v
+hVjBVSKJ7A==</DigestValue>
 </Reference>
 <Reference URI="tv.css">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>972XInU/oeLru9f3RP04E5LRY7+9krAGA+KXTZsSsvIHFM6DqN7jiYT2HkdlMIEmI2yN2lLAAnxr
-Q28xdWTNvA==</DigestValue>
+<DigestValue>SfvC4beFrYfMkEKHciEQad/g5GiXgKGtvLa0vON55gFgDlYEhqFfqevNWal4BNEhkx5dNmRxwXJf
+1k8gPQmVPw==</DigestValue>
 </Reference>
 <Reference URI="tv.js">
 <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></DigestMethod>
-<DigestValue>x9mjISvSJ3OTyY6M6yjZrccaJ3kj3HUr/YN3cmyTZ/i9ZHrlI6uX3t+7VZeSSjdZU6wPbAJJOoeu
-wf7VIxl5Pg==</DigestValue>
+<DigestValue>zrNFG0kNig7RRgjvJBdmg91/ltWOIZ0PpME4w2jh512/CfYhf5x4f35EkHxTIY0xyrOT6/rH4d69
+vgOc/nlN+w==</DigestValue>
 </Reference>
 <Reference URI="#prop">
 <Transforms>
@@ -67,11 +67,11 @@ QY10fG1EWQ==</DigestValue>
 </Reference>
 </SignedInfo>
 <SignatureValue>
-iFexTMf14Q2bKVtNINtx6avH2B2aGnYsX+CE/k/PD9+36rBOP7DjTRwIfDUp/7A/hewwLqhBzl6p
-Z9n0Msvo3H+T//PyzXfnJCodJPJ3vLSfQFvrFb02nLF77iCFXbKRROQLrFLc/HyRX8Mu4/zKjrE0
-HsrffgQE4Ep3BoHlixyhjAhBhRj5Gnd89/mNmTByd6HD0A9WKXaOpPusMKQcbqFeH6LuGL5hPo1M
-n6KuLnfNEY+s+OJfEL+lQO8aQhIwpW5+sYXFNQTJe/q8xrorDE4uH0BccYgTd90vdqlTLuYOTJpc
-Iq53cdXbD266ZdkgFEqNktMO4rotGEtPxY/SGA==
+paFr0Qyl9Cs3Nr2KHGFH6wazIr9jPxcxafrKI1vL1beGdn6lbybOWOHCzPMTE3bbNcBBmz+5dOfa
+zJLiSr6i12rSjM8PhM/klyCeskkblfE3L2sx22biyXlgWciyt503nclNT+mRC46J0r35z59qjgPR
+FTWQN5s51eD1wR9MOwlv1JG5bihz6+Mi5SJAgwj1HonJSFmZkz+OOmwFowRGtDdblw6DBdDMorPO
+PDE5sJeq2loLs3WtnhhopD+IzlrtVbRuaVtLcRc1WxhN/OSYBq2AaiLilHDQJ6ntm6sSpp8f+dAP
+tFhom+xfB3KJzvV84P00ZBc08L5ostf7+TpJ8A==
 </SignatureValue>
 <KeyInfo>
 <X509Data>

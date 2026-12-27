@@ -93,6 +93,12 @@
     this._seekOffset = 0;
     this._pendingSeek = null;
     this._seekTarget = null;
+    this._preSeekTime = null;
+    this._seekSuccessCb = null;
+    this._seekErrorCb = null;
+    this._justLandedSeek = false;
+    this._watchdogTarget = null;
+    this._watchdogPreSeek = null;
     this._isSeeking = false;
     console.log('[PlayerAdapter] play called, isTizen:', isTizen(), 'webapis:', typeof webapis);
     if (isTizen()) {
@@ -131,34 +137,45 @@
         if (self._isSeeking) {
           if (typeof self._seekTarget === 'number') {
             var target = self._seekTarget;
-            var isNearTarget = false;
-            // Torrent keyframe landing window (up to 6s before or 3s after)
-            if (calculatedTime >= (target - 6.0) && calculatedTime <= (target + 3.0)) {
-              isNearTarget = true;
-            } else if (Math.abs(calculatedTime - target) <= 2.5) {
-              isNearTarget = true;
-            }
-
-            if (isNearTarget) {
-              // Decoder has successfully landed at the seek position!
-              self._isSeeking = false;
-              self._seekTarget = null;
-              if (self._seekDoneTimer) {
-                clearTimeout(self._seekDoneTimer);
-                self._seekDoneTimer = null;
-              }
-              self._currentTime = calculatedTime;
-              self._lastReportedTime = calculatedTime;
-              self._emit('timeUpdate', { currentTime: calculatedTime });
-              if (self._pendingSeek) {
-                var next = self._pendingSeek;
-                self._pendingSeek = null;
-                self.seekTo(next.time, next.successCb, next.errorCb);
+            var preSeek = (typeof self._preSeekTime === 'number') ? self._preSeekTime : -1;
+            // Ignore stale pre-seek frames from the decoder buffer when jumping >= 8s away
+            var isStalePreSeek = (preSeek >= 0 && Math.abs(target - preSeek) >= 8.0 &&
+              calculatedTime >= (preSeek - 1.5) && calculatedTime <= (preSeek + 6.0));
+            // Accept keyframe landing within [-12s, +5s] around target (MKV GOPs can be 10s+)
+            if (!isStalePreSeek && calculatedTime >= (target - 12.0) && calculatedTime <= (target + 5.0)) {
+              if (typeof self._finishAvplaySeek === 'function') {
+                self._finishAvplaySeek(false, calculatedTime, null);
+              } else {
+                self._isSeeking = false;
+                self._seekTarget = null;
+                self._preSeekTime = null;
+                self._currentTime = calculatedTime;
+                self._lastReportedTime = calculatedTime;
+                self._emit('timeUpdate', { currentTime: calculatedTime });
               }
               return;
             }
           }
           // Decoder still outputting stale pre-seek frames or buffer transition: ignore!
+          return;
+        }
+
+        // 1b. Right after watchdog released seek lock: accept first non-stale frame cleanly
+        if (self._justLandedSeek) {
+          var wTarget = self._watchdogTarget;
+          var wPre = (typeof self._watchdogPreSeek === 'number') ? self._watchdogPreSeek : -1;
+          var isStillStale = (typeof wTarget === 'number' && wPre >= 0 && Math.abs(wTarget - wPre) >= 8.0 &&
+            calculatedTime >= (wPre - 1.5) && calculatedTime <= (wPre + 6.0) &&
+            Date.now() < (self._justLandedUntil || 0));
+          if (isStillStale) {
+            return;
+          }
+          self._justLandedSeek = false;
+          self._watchdogTarget = null;
+          self._watchdogPreSeek = null;
+          self._currentTime = calculatedTime;
+          self._lastReportedTime = calculatedTime;
+          self._emit('timeUpdate', { currentTime: self._currentTime });
           return;
         }
 
@@ -250,7 +267,7 @@
       self._avplayPollTimer = null;
     }
     self._avplayPollTimer = setInterval(function() {
-      if (self._isSeeking || self._isAvplayPreparing) return;
+      if (self._isSeeking || self._isAvplayPreparing || self._justLandedSeek) return;
       try {
         var ct = webapis.avplay.getCurrentTime();
         if (typeof ct === 'number' && ct >= 0 && !self._isSeeking && !self._isAvplayPreparing) {
@@ -763,6 +780,13 @@
     }
     this._isSeeking = false;
     this._seekTarget = null;
+    this._preSeekTime = null;
+    this._seekSuccessCb = null;
+    this._seekErrorCb = null;
+    this._justLandedSeek = false;
+    this._watchdogTarget = null;
+    this._watchdogPreSeek = null;
+    this._finishAvplaySeek = null;
     this._pendingSeek = null;
     this._isPlaying = false;
     this._isAvplayPreparing = false;
@@ -1044,57 +1068,104 @@
         return;
       }
 
+      self._preSeekTime = (typeof self._lastReportedTime === 'number' && self._lastReportedTime > 0) ? self._lastReportedTime : 0;
       self._isSeeking = true;
       self._seekTarget = safeTargetSec;
+      self._seekSuccessCb = successCb;
+      self._seekErrorCb = errorCb;
+      self._justLandedSeek = false;
+      self._seekSeq = (self._seekSeq || 0) + 1;
+      var thisSeekSeq = self._seekSeq;
 
       // Safety timeout: release lock after 5 seconds if callbacks don't fire
       var seekTimeout = setTimeout(function() {
+        if (thisSeekSeq !== self._seekSeq) return;
         console.warn('[AVPlay] Seek safety timeout triggered');
-        onSeekDone();
-        if (errorCb) errorCb(new Error('Seek timeout'));
+        onSeekDone(true, null, new Error('Seek timeout'));
       }, 5000);
 
-      var onSeekDone = function() {
+      var onSeekDone = function(fromWatchdog, landedTime, err) {
+        if (thisSeekSeq !== self._seekSeq) return;
         clearTimeout(seekTimeout);
         if (self._seekDoneTimer) {
           clearTimeout(self._seekDoneTimer);
           self._seekDoneTimer = null;
         }
+        self._finishAvplaySeek = null;
+        var sCb = self._seekSuccessCb;
+        var eCb = self._seekErrorCb;
+        self._seekSuccessCb = null;
+        self._seekErrorCb = null;
+
+        var next = self._pendingSeek;
+        self._pendingSeek = null;
         self._isSeeking = false;
         self._seekTarget = null;
-        if (self._pendingSeek) {
-          var next = self._pendingSeek;
-          self._pendingSeek = null;
-          self.seekTo(next.time, next.successCb, next.errorCb);
+
+        if (next) {
+          self._preSeekTime = null;
+          self.seekTo(next.time, next.successCb || sCb, next.errorCb || eCb);
+          return;
+        }
+
+        var preSeek = self._preSeekTime;
+        self._preSeekTime = null;
+
+        if (err) {
+          if (typeof preSeek === 'number' && preSeek >= 0) {
+            self._currentTime = preSeek;
+            self._lastReportedTime = preSeek;
+          }
+          if (eCb) eCb(err);
+          return;
+        }
+
+        if (typeof landedTime === 'number') {
+          self._justLandedSeek = false;
+          self._watchdogTarget = null;
+          self._watchdogPreSeek = null;
+          self._currentTime = landedTime;
+          self._lastReportedTime = landedTime;
+          if (sCb) sCb();
+          self._emit('timeUpdate', { currentTime: landedTime });
+        } else {
+          // Watchdog fallback when decoder landed outside window or is still flushing
+          self._watchdogTarget = safeTargetSec;
+          self._watchdogPreSeek = preSeek;
+          self._justLandedUntil = Date.now() + 1500;
+          self._justLandedSeek = true;
+          self._currentTime = safeTargetSec;
+          self._lastReportedTime = safeTargetSec;
+          if (sCb) sCb();
+          self._emit('timeUpdate', { currentTime: safeTargetSec });
         }
       };
+
+      self._finishAvplaySeek = onSeekDone;
 
       try {
         // Direct seek without pause() to avoid state transition race conditions
         webapis.avplay.seekTo(ms, function() {
-          console.log('[AVPlay] seekTo success at', ms, 'ms');
+          if (thisSeekSeq !== self._seekSeq) return;
+          console.log('[AVPlay] seekTo command accepted at', ms, 'ms');
           self._currentTime = safeTargetSec;
-          self._lastReportedTime = safeTargetSec;
-          self._emit('timeUpdate', { currentTime: safeTargetSec });
 
-          // Watchdog: auto-release seek lock after 1200ms if oncurrentplaytime didn't match target
+          // Watchdog: auto-release seek lock after 2500ms if oncurrentplaytime hasn't landed yet
           if (self._seekDoneTimer) clearTimeout(self._seekDoneTimer);
-          self._seekDoneTimer = setTimeout(onSeekDone, 1200);
-
-          if (successCb) successCb();
+          self._seekDoneTimer = setTimeout(function() {
+            onSeekDone(true, null, null);
+          }, 2500);
         }, function(err) {
           console.warn('[AVPlay] seekTo error callback:', err);
           if (typeof window.sendTvLog === 'function') {
             window.sendTvLog('warn', 'seek', 'AVPlay seekTo failed, maintaining playback', { targetSec: safeTargetSec, err: err });
           }
           // Do NOT call _reloadAtTime or stop()/close() - that causes TV deadlocks/hangs!
-          onSeekDone();
-          if (errorCb) errorCb(err);
+          onSeekDone(false, null, err || new Error('seekTo failed'));
         });
       } catch(e) {
         console.warn('[AVPlay] seekTo exception:', e);
-        onSeekDone();
-        if (errorCb) errorCb(e);
+        onSeekDone(false, null, e);
       }
     } else if (self._videoEl) {
       self._isSeeking = true;
